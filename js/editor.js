@@ -24,6 +24,10 @@ export function initEditor() {
   els.tonly.onchange = () => { prefs.set("translationOnly", els.tonly.checked ? "1" : "0"); syncSwitches(); };
   syncSwitches();
 
+  // Extra prompt: appended to every prompt; remembered across sessions.
+  setExtraPrompt(prefs.get("extraPrompt", ""));
+  els.extra.addEventListener("input", () => { prefs.set("extraPrompt", els.extra.value); syncExtraBadge(); });
+
   els.viewer.onclick = closeViewer;
 }
 
@@ -35,6 +39,14 @@ function syncSwitches() {
   els.manga.disabled = pdf;
   els.adv.disabled = els.tonly.checked || pdf;
 }
+
+// ---------- extra prompt ----------
+function setExtraPrompt(text) {
+  els.extra.value = text;
+  if (text.trim()) els.extraBox.open = true; // don't hide instructions that are being applied
+  syncExtraBadge();
+}
+const syncExtraBadge = () => els.extraBadge.classList.toggle("hidden", !els.extra.value.trim());
 
 // ---------- languages ----------
 function initLanguages() {
@@ -241,6 +253,7 @@ export function readRequest() {
     translationOnly: els.tonly.checked,
     advanced: els.adv.checked && !els.tonly.checked,
     manga: els.manga.checked,
+    extraPrompt: els.extra.value.trim(),
     text: els.text.value.trim(),
     images: state.images.map((i) => i.b64),
   };
@@ -262,6 +275,7 @@ export function fillFromEntry(e, manga) {
   els.adv.checked = !!e.advanced;
   syncSwitches();
   els.manga.checked = manga;
+  if (e.extraPrompt !== undefined) setExtraPrompt(e.extraPrompt); // shown, not saved as the remembered one
   state.errorMsg = "";
   renderThumbs();
 }

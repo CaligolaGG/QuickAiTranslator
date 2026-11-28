@@ -15,6 +15,7 @@ No installs and no build step: just HTML, CSS and plain JavaScript, served by a 
 - **Structured reply**: transcribed text, translation, and the **romanization** when a language doesn't use the Latin alphabet (of the original text, of the translation, or both), followed by **Extra explanations and notes**.
 - **Translation only** switch: reply with just the transcription, romanization and translation, no explanations.
 - **Advanced explanation** switch: section-by-section breakdown of the text (grammar, nuance…) plus notes on the characters used (e.g. kanji meanings and readings).
+- **Extra prompt**: your own instructions, added to the end of every prompt (text, images and PDF pages), e.g. a tone or a list of names. Remembered between sessions.
 - **Manga-Translation** switch: tells the model the images are manga pages and how to read panels and speech bubbles (right to left).
 - **History** sidebar with every translation (images, text and answer), saved in the browser. Click to reopen, select with checkboxes / Ctrl+click / Shift+click, delete one, many or all.
 - **Export** any history entry as a self-contained HTML file (images included; printable to PDF).

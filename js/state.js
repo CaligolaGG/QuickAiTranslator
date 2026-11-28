@@ -8,7 +8,7 @@ export const els = {
   server: $("server"), model: $("model"), refresh: $("refresh"), src: $("src"), tgt: $("tgt"), swap: $("swap"),
   text: $("text"), drop: $("drop"), thumbs: $("thumbs"), pick: $("pick"), file: $("file"), warn: $("warn"),
   go: $("go"), stop: $("stop"), clear: $("clear"), manga: $("manga"), tonly: $("tonly"), adv: $("adv"),
-  viewer: $("viewer"),
+  viewer: $("viewer"), extraBox: $("extraBox"), extra: $("extra"), extraBadge: $("extraBadge"),
   // PDF panel
   pdfPanel: $("pdfPanel"), pdfName: $("pdfName"), pdfInfo: $("pdfInfo"), pdfRemove: $("pdfRemove"),
   pdfFrom: $("pdfFrom"), pdfTo: $("pdfTo"), savePdf: $("savePdf"),

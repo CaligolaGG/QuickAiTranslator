@@ -12,7 +12,17 @@ const MANGA_RULES = [
   "3. Vertical text columns are read top to bottom, starting from the rightmost column.",
 ];
 
-export function buildPrompt({ srcName, tgtName, text, imageCount: n, advanced, manga = false, translationOnly = false }) {
+// The user's "Extra prompt" goes at the very end of every prompt (text, image and PDF pages).
+export function appendExtraPrompt(prompt, extra) {
+  const text = (extra || "").trim();
+  return text ? `${prompt}\n\nAdditional instructions:\n${text}` : prompt;
+}
+
+export function buildPrompt({ srcName, tgtName, text, imageCount: n, advanced, manga = false, translationOnly = false, extraPrompt = "" }) {
+  return appendExtraPrompt(buildBasePrompt({ srcName, tgtName, text, imageCount: n, advanced, manga, translationOnly }), extraPrompt);
+}
+
+function buildBasePrompt({ srcName, tgtName, text, imageCount: n, advanced, manga, translationOnly }) {
   const src = lang(srcName);
   const tgt = lang(tgtName);
   const romOrig = !src.latin;  // romanize the original text

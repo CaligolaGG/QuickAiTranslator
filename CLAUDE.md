@@ -43,13 +43,14 @@ Quick AI Translator: a minimal browser app that translates text or images using 
 - The prompt says "image"/"images" when images are attached, "text" otherwise.
 - **Translation only**: the reply keeps only the fields (transcription, romanization, translation) and the prompt tells the model to add nothing else; no notes section. Advanced explanation is disabled while it's on. Remembered across sessions.
 - **Advanced explanation**: section-by-section breakdown plus a required character-notes sub-section (Kanji/Hanzi/Hanja notes…) for non-Latin languages. Remembered across sessions.
+- **Extra prompt** (collapsible textarea): appended to the end of every prompt as `Additional instructions:\n<text>` by `appendExtraPrompt()` (also each PDF page/image request). Remembered across sessions; saved per entry and shown (not re-saved as the preference) when an entry is opened.
 - **PDF / book mode**: translation only, no romanization or notes; one page per request; rejoin layout-broken lines; skip headers/footers/page numbers; image notes use the `**Text in the image**` / `**Translation**` format; `NO_TEXT` when there's nothing to read. The three switches are disabled while a PDF is loaded.
 - **Manga-Translation**: always off at startup regardless of language; when off the prompt has no reading-order text. When on (and images are attached) it adds the manga-page explanation and panel/bubble reading rules.
 
 ## Data
 
-- History: IndexedDB `quick-ai-translator` / store `history`, entries `{ id, ts, server, model, src, tgt, translationOnly, advanced, manga, text, images: [b64 jpeg], prompt, output, stopped, thinking, thinkingSeconds, durationSeconds }` (durationSeconds = response time shown next to "Result"). Opening an entry from another server switches to it. Older entries have no `server`. Translated PDFs are entries with `kind: "pdf"`, `pdfName`, `pageCount`, `range`, `pages: [{ n, translation, images: [{ b64, notes }], note }]` (and `text: ""`, `images: []`, `output: ""`); the original PDF is not stored. Old entries may have `ltr: false` instead of `manga: true` (handled by `isManga()`).
-- Preferences: localStorage keys `server`, `model:<server name>` (legacy `model` is read for Ollama), `src`, `tgt`, `translationOnly`, `advanced`.
+- History: IndexedDB `quick-ai-translator` / store `history`, entries `{ id, ts, server, model, src, tgt, translationOnly, advanced, manga, extraPrompt, text, images: [b64 jpeg], prompt, output, stopped, thinking, thinkingSeconds, durationSeconds }` (durationSeconds = response time shown next to "Result"). Opening an entry from another server switches to it. Older entries have no `server`. Translated PDFs are entries with `kind: "pdf"`, `pdfName`, `pageCount`, `range`, `pages: [{ n, translation, images: [{ b64, notes }], note }]` (and `text: ""`, `images: []`, `output: ""`); the original PDF is not stored. Old entries may have `ltr: false` instead of `manga: true` (handled by `isManga()`).
+- Preferences: localStorage keys `server`, `model:<server name>` (legacy `model` is read for Ollama), `src`, `tgt`, `translationOnly`, `advanced`, `extraPrompt`.
 - `docs/screenshot.png` (README image) is a 2× capture at 1280×820, light mode, taken with headless Edge driven over the DevTools protocol, so it shows a real result with history entries.
 
 ## Testing

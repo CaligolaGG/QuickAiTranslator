@@ -27,6 +27,7 @@ async function translate() {
   const prompt = buildPrompt({
     srcName: req.src, tgtName: req.tgt, text: req.text,
     imageCount: req.images.length, advanced: req.advanced, manga: req.manga, translationOnly: req.translationOnly,
+    extraPrompt: req.extraPrompt,
   });
 
   state.controller = new AbortController();
@@ -101,7 +102,7 @@ async function translatePdf() {
   let stopped = false;
   try {
     book = await translateBook({
-      pdf, from, to, backend: state.backend, model, srcName: req.src, tgtName: req.tgt,
+      pdf, from, to, backend: state.backend, model, srcName: req.src, tgtName: req.tgt, extraPrompt: req.extraPrompt,
       signal: state.controller.signal,
       onProgress: ({ n, done, total, step }) => {
         status = `${step} ${n} · ${done + 1} of ${total}…`;

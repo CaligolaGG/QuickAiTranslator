@@ -54,6 +54,16 @@ textarea {
 }
 .pdf-options input[type=number]:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
 
+/* ---------- extra prompt ---------- */
+details.extra { margin-top: 10px; font-size: 13px; color: var(--text); }
+.extra summary { color: var(--muted); font-size: 12px; font-weight: 500; user-select: none; }
+.extra-badge {
+  margin-left: 4px; padding: 0 6px; border-radius: 6px; font-size: 11px; background: var(--accent-soft); color: var(--accent);
+}
+.extra textarea {
+  margin-top: 6px; min-height: 56px; border: 1px solid var(--border); background: var(--panel); padding: 8px 10px; font-size: 13px;
+}
+
 /* ---------- warnings & actions ---------- */
 .warn { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 13px; background: var(--danger-soft); color: var(--danger); }
 .warn:empty { display: none; }

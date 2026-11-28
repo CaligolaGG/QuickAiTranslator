@@ -3,21 +3,22 @@
 
 import { readPage } from "./reader.js";
 import { buildPagePrompt, buildScannedPagePrompt, buildImageNotesPrompt, isNoText } from "./prompts.js";
-import { cleanOutput } from "../prompt.js";
+import { cleanOutput, appendExtraPrompt } from "../prompt.js";
 
 const BOOK_CONTEXT = 8192;       // tokens: page + previous page + reply (+ an image) fit comfortably
 const ILLUSTRATION_CHARS = 120;  // a "scanned" page with less text than this is kept as a picture
 const MAX_FAILURES = 3;          // consecutive page errors before giving up (e.g. the server stopped)
 
 // onProgress({ n, done, total, step }) is called before each step; onPage(page) after each page.
-export async function translateBook({ pdf, from, to, backend, model, srcName, tgtName, signal, onProgress, onPage }) {
+export async function translateBook({ pdf, from, to, backend, model, srcName, tgtName, extraPrompt = "", signal, onProgress, onPage }) {
   const book = { pdfName: pdf.name, pageCount: pdf.pageCount, range: [from, to], pages: [], samplePrompt: "" };
   const seenImages = new Set(); // the same image on many pages (logos, ornaments) is kept once
   const total = to - from + 1;
   let prev = null;
   let failures = 0;
 
-  const ask = async (prompt, images = []) => {
+  const ask = async (basePrompt, images = []) => {
+    const prompt = appendExtraPrompt(basePrompt, extraPrompt);
     if (!book.samplePrompt) book.samplePrompt = prompt;
     let reply = "";
     await backend.streamChat({ model, prompt, images, numCtx: BOOK_CONTEXT }, {
