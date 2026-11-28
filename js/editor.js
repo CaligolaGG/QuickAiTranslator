@@ -15,11 +15,19 @@ export function initEditor() {
   els.model.onchange = () => { prefs.set("model", els.model.value); validate(); };
   els.text.addEventListener("input", validate);
 
-  // Advanced explanation is remembered; Manga-Translation always starts off.
+  // Translation only and Advanced explanation are remembered; Manga-Translation always starts off.
   els.adv.checked = prefs.get("advanced", "0") === "1";
   els.adv.onchange = () => prefs.set("advanced", els.adv.checked ? "1" : "0");
+  els.tonly.checked = prefs.get("translationOnly", "0") === "1";
+  els.tonly.onchange = () => { prefs.set("translationOnly", els.tonly.checked ? "1" : "0"); syncSwitches(); };
+  syncSwitches();
 
   els.viewer.onclick = closeViewer;
+}
+
+// Advanced explanation has no effect without the notes section, so it's disabled in Translation only mode.
+function syncSwitches() {
+  els.adv.disabled = els.tonly.checked;
 }
 
 // ---------- languages ----------
@@ -159,7 +167,8 @@ export function readRequest() {
     model: els.model.value,
     src: els.src.value,
     tgt: els.tgt.value,
-    advanced: els.adv.checked,
+    translationOnly: els.tonly.checked,
+    advanced: els.adv.checked && !els.tonly.checked,
     manga: els.manga.checked,
     text: els.text.value.trim(),
     images: state.images.map((i) => i.b64),
@@ -172,7 +181,9 @@ export function fillFromEntry(e, manga) {
   if (findLang(e.src)) els.src.value = e.src;
   if (findLang(e.tgt)) els.tgt.value = e.tgt;
   if (state.models.some((m) => m.name === e.model)) els.model.value = e.model;
+  els.tonly.checked = !!e.translationOnly;
   els.adv.checked = !!e.advanced;
+  syncSwitches();
   els.manga.checked = manga;
   state.errorMsg = "";
   renderThumbs();

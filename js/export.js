@@ -27,6 +27,7 @@ export async function exportEntry(e) {
     `${e.src} → ${e.tgt}`,
     d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }),
     e.model,
+    e.translationOnly && "translation only",
     e.advanced && "advanced explanation",
     isManga(e) && e.images.length && "manga translation",
     e.stopped && "stopped early",

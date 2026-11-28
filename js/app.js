@@ -21,7 +21,7 @@ async function translate() {
   const req = readRequest();
   const prompt = buildPrompt({
     srcName: req.src, tgtName: req.tgt, text: req.text,
-    imageCount: req.images.length, advanced: req.advanced, manga: req.manga,
+    imageCount: req.images.length, advanced: req.advanced, manga: req.manga, translationOnly: req.translationOnly,
   });
   showPrompt(promptWithImageNote(prompt, req.images.length));
 

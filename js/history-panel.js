@@ -53,6 +53,7 @@ export function setActive(id) {
 function entryMeta(e) {
   const meta = [`${langCode(e.src)} → ${langCode(e.tgt)}`, shortDate(e.ts)];
   if (e.images.length && e.text) meta.push(`${e.images.length} img`);
+  if (e.translationOnly) meta.push("translation only");
   if (e.advanced) meta.push("advanced");
   if (isManga(e) && e.images.length) meta.push("manga");
   if (e.stopped) meta.push("stopped");

@@ -34,13 +34,15 @@ Quick AI Translator: a minimal browser app that translates text or images using 
 - Format: `**Transcripted text**`, then `**Romanization**` / `**Translation**`, then a bold `**Extra explanations and notes:**` line preceded by an empty line (`cleanOutput()` also enforces this on the reply).
 - Romanization appears only when a language isn't Latin-script: source non-Latin → romanize the original (before Translation); target non-Latin → romanize the translation (after Translation); both → both, labelled (original) / (translation).
 - The prompt says "image"/"images" when images are attached, "text" otherwise.
+- **Translation only**: the reply keeps only the fields (transcription, romanization, translation) and the prompt tells the model to add nothing else; no notes section. Advanced explanation is disabled while it's on. Remembered across sessions.
 - **Advanced explanation**: section-by-section breakdown plus a required character-notes sub-section (Kanji/Hanzi/Hanja notes…) for non-Latin languages. Remembered across sessions.
 - **Manga-Translation**: always off at startup regardless of language; when off the prompt has no reading-order text. When on (and images are attached) it adds the manga-page explanation and panel/bubble reading rules.
 
 ## Data
 
-- History: IndexedDB `quick-ai-translator` / store `history`, entries `{ id, ts, model, src, tgt, advanced, manga, text, images: [b64 jpeg], prompt, output, stopped }`. Old entries may have `ltr: false` instead of `manga: true` (handled by `isManga()`).
-- Preferences: localStorage keys `src`, `tgt`, `model`, `advanced`.
+- History: IndexedDB `quick-ai-translator` / store `history`, entries `{ id, ts, model, src, tgt, translationOnly, advanced, manga, text, images: [b64 jpeg], prompt, output, stopped }`. Old entries may have `ltr: false` instead of `manga: true` (handled by `isManga()`).
+- Preferences: localStorage keys `src`, `tgt`, `model`, `translationOnly`, `advanced`.
+- `docs/screenshot.png` (README image) is a 2× capture at 1280×820, light mode, taken with headless Edge driven over the DevTools protocol, so it shows a real result with history entries.
 
 ## Testing
 

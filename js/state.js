@@ -7,7 +7,7 @@ export const els = {
   statusDot: $("statusDot"), statusText: $("statusText"),
   model: $("model"), refresh: $("refresh"), src: $("src"), tgt: $("tgt"), swap: $("swap"),
   text: $("text"), drop: $("drop"), thumbs: $("thumbs"), pick: $("pick"), file: $("file"), warn: $("warn"),
-  go: $("go"), stop: $("stop"), clear: $("clear"), manga: $("manga"), adv: $("adv"),
+  go: $("go"), stop: $("stop"), clear: $("clear"), manga: $("manga"), tonly: $("tonly"), adv: $("adv"),
   viewer: $("viewer"),
   // result
   output: $("output"), promptView: $("promptView"), copy: $("copy"), export: $("export"),

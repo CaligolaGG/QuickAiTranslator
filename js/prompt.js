@@ -12,7 +12,7 @@ const MANGA_RULES = [
   "3. Vertical text columns are read top to bottom, starting from the rightmost column.",
 ];
 
-export function buildPrompt({ srcName, tgtName, text, imageCount: n, advanced, manga = false }) {
+export function buildPrompt({ srcName, tgtName, text, imageCount: n, advanced, manga = false, translationOnly = false }) {
   const src = lang(srcName);
   const tgt = lang(tgtName);
   const romOrig = !src.latin;  // romanize the original text
@@ -52,8 +52,20 @@ export function buildPrompt({ srcName, tgtName, text, imageCount: n, advanced, m
 
   lines.push("", "reply in the following format:", "");
   fields.forEach(([key, placeholder]) => lines.push(`**${key}**: ${placeholder}`));
-  lines.push("", `**${NOTES_LABEL}:**`);
 
+  if (translationOnly) {
+    lines.push("", `Reply with ONLY the fields above. Do not add explanations, notes, comments or any other text.`);
+  } else {
+    lines.push("", `**${NOTES_LABEL}:**`);
+    lines.push(...notesInstructions({ src, tgt, romOrig, romTrans, advanced }));
+  }
+
+  if (text) lines.push("", "Text:", '"""', text, '"""');
+  return lines.join("\n");
+}
+
+function notesInstructions({ src, tgt, romOrig, romTrans, advanced }) {
+  const lines = [];
   if (advanced) {
     lines.push("[in-depth analysis, see below]", "", `In the "${NOTES_LABEL}" section give an in-depth analysis:`);
     lines.push("- break the text down section by section (phrase by phrase); for each section quote it in the original language"
@@ -68,9 +80,7 @@ export function buildPrompt({ srcName, tgtName, text, imageCount: n, advanced, m
   } else {
     lines.push("[extra explanations and notes]");
   }
-
-  if (text) lines.push("", "Text:", '"""', text, '"""');
-  return lines.join("\n");
+  return lines;
 }
 
 // Prompt as shown in the "Prompt sent" panel (images are not text, so just note how many).

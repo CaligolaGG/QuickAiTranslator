@@ -1,5 +1,5 @@
 // Helpers describing a saved history entry:
-// { id, ts, model, src, tgt, advanced, manga, text, images: [b64], prompt, output, stopped }
+// { id, ts, model, src, tgt, translationOnly, advanced, manga, text, images: [b64], prompt, output, stopped }
 
 import { plural } from "./utils.js";
 

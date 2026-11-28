@@ -4,12 +4,15 @@ A small, minimal web app for translating **text or images** with the AI models y
 
 No installs, no build step, no dependencies: just HTML, CSS and plain JavaScript, served by a tiny PowerShell script that ships with Windows.
 
+![Quick AI Translator: history sidebar, model and language pickers, and a Japanese → English translation with romanization and notes](docs/screenshot.png)
+
 ## Features
 
 - **Model picker** with every model you've downloaded in Ollama (models that can read images are marked `· vision`).
 - **Language pair** selector (default Japanese → English) with a ⇄ button to swap them.
 - **Text or images**: type/paste text, or drag & drop, paste (Ctrl+V) or pick one or more images.
 - **Structured reply**: transcribed text, translation, and the **romanization** when a language doesn't use the Latin alphabet (of the original text, of the translation, or both), followed by **Extra explanations and notes**.
+- **Translation only** switch: reply with just the transcription, romanization and translation, no explanations.
 - **Advanced explanation** switch: section-by-section breakdown of the text (grammar, nuance…) plus notes on the characters used (e.g. kanji meanings and readings).
 - **Manga-Translation** switch: tells the model the images are manga pages and how to read panels and speech bubbles (right to left).
 - **History** sidebar with every translation (images, text and answer), saved in the browser. Click to reopen, select with checkboxes / Ctrl+click / Shift+click, delete one, many or all.
@@ -40,7 +43,7 @@ Shortcuts: **Ctrl+Enter** translates, **Esc** closes the image viewer.
 
 The page talks directly to Ollama's HTTP API: `GET /api/tags` lists the models and `POST /api/chat` streams the reply (images are sent as base64 JPEG). The prompt is built from the selected languages and switches (open **Prompt sent** under the result to see it).
 
-History lives in the browser's IndexedDB and preferences (languages, model, Advanced explanation) in localStorage, both tied to `http://localhost:8765`. Clearing site data for that address erases the history.
+History lives in the browser's IndexedDB and preferences (languages, model, Translation only, Advanced explanation) in localStorage, both tied to `http://localhost:8765`. Clearing site data for that address erases the history.
 
 ## Project structure
 
@@ -48,6 +51,7 @@ History lives in the browser's IndexedDB and preferences (languages, model, Adva
 index.html            markup
 start.cmd, serve.ps1  launcher + static server (localhost only, serves .html/.css/.js)
 css/                  base, layout, history, translator, export styles
+docs/                 README screenshot
 js/
   app.js              entry point: translate, open entry, shortcuts
   editor.js           model/language pickers, images, switches, warnings
