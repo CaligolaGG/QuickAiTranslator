@@ -3,21 +3,24 @@
 import { els, state } from "./state.js";
 import {
   initEditor, initServers, loadModels, currentModel, validate, showWarn, setRunning,
-  readRequest, fillFromEntry, resetEditor, closeViewer,
+  readRequest, readPdfOptions, fillFromEntry, resetEditor, closeViewer,
 } from "./editor.js";
 import {
-  initOutput, renderOutput, scheduleRender, showPrompt, resetOutput, startTimer, stopTimer, renderTime,
+  initOutput, renderOutput, scheduleRender, showPrompt, resetOutput, startTimer, stopTimer, renderTime, renderBook,
 } from "./output.js";
 import { initHistoryPanel, loadHistory, saveEntry, setActive } from "./history-panel.js";
 import { buildPrompt, cleanOutput, promptWithImageNote } from "./prompt.js";
 import { loadBackends } from "./backends/index.js";
 import { isManga, newEntryId } from "./entry.js";
-import { escapeHtml } from "./utils.js";
+import { escapeHtml, plural } from "./utils.js";
+import { translateBook } from "./pdf/book.js";
+import { printBook } from "./pdf/print.js";
 
 async function translate() {
   state.errorMsg = "";
   validate();
   if (els.go.disabled) return;
+  if (state.pdf) return translatePdf();
 
   const model = currentModel();
   const req = readRequest();
@@ -77,10 +80,81 @@ async function translate() {
   }
 }
 
+// PDF ("book mode"): pages are translated one by one, translation only, and saved as one history entry.
+async function translatePdf() {
+  const model = currentModel();
+  const req = readRequest();
+  const { from, to, output } = readPdfOptions();
+  const compact = output === "pdf";
+  const pdf = state.pdf;
+
+  state.controller = new AbortController();
+  resetOutput();
+  setActive(null);
+  setRunning(true);
+  startTimer();
+  const partial = { pdfName: pdf.name, pageCount: pdf.pageCount, range: [from, to], pages: [] };
+  let status = "Starting…";
+  renderBook(partial, { status, compact });
+
+  let book = partial;
+  let stopped = false;
+  try {
+    book = await translateBook({
+      pdf, from, to, backend: state.backend, model, srcName: req.src, tgtName: req.tgt,
+      signal: state.controller.signal,
+      onProgress: ({ n, done, total, step }) => {
+        status = `${step} ${n} · ${done + 1} of ${total}…`;
+        renderBook(partial, { status, compact });
+      },
+      onPage: (page) => {
+        partial.pages.push(page);
+        renderBook(partial, { status, compact });
+      },
+    });
+    stopped = state.controller.signal.aborted;
+  } catch (e) {
+    showWarn(`Error: ${escapeHtml(e.message || String(e))}`);
+  } finally {
+    stopped ||= state.controller.signal.aborted;
+    stopTimer();
+    state.controller = null;
+    setRunning(false);
+  }
+
+  const pages = book.pages.length ? book.pages : partial.pages;
+  if (!pages.length) {
+    renderBook(partial, { status: stopped ? "Stopped." : "" });
+    return;
+  }
+  const entry = {
+    id: newEntryId(), ts: Date.now(), kind: "pdf", ...req, text: "", images: [],
+    pdfName: pdf.name, pageCount: pdf.pageCount, range: [from, to], pages,
+    prompt: book.samplePrompt || "", output: "", stopped, durationSeconds: state.durationSeconds,
+  };
+  const summary = `${plural(pages.length, "page")} translated${stopped ? " (stopped)" : ""}.`;
+  renderBook(entry, { status: compact ? `${summary} Use “Save as PDF” in the print dialog.` : summary, compact });
+  showPrompt(entry.prompt ? `Example (first request):\n\n${entry.prompt}` : "—");
+  await saveEntry(entry);
+  if (compact) printBook(entry);
+}
+
+function openBookEntry(e) {
+  renderBook(e, { status: `${e.pdfName} · ${plural(e.pages.length, "page")} translated${e.stopped ? " (stopped)" : ""}` });
+  showPrompt(e.prompt ? `Example (first request):\n\n${e.prompt}` : "—");
+}
+
 function openEntry(e) {
   if (state.controller) return; // don't switch while a translation is running
   fillFromEntry(e, isManga(e));
   resetOutput();
+  if (e.kind === "pdf") {
+    state.durationSeconds = e.durationSeconds || 0;
+    renderTime();
+    openBookEntry(e);
+    setActive(e.id);
+    return;
+  }
   state.rawOutput = e.output;
   state.rawThinking = e.thinking || "";
   state.thinkingSeconds = e.thinkingSeconds || 0;
@@ -113,6 +187,7 @@ initShortcuts();
 els.go.onclick = translate;
 els.stop.onclick = () => state.controller?.abort();
 els.clear.onclick = newTranslation;
+els.savePdf.onclick = () => { if (state.book?.ts) printBook(state.book); };
 
 loadHistory();
 els.text.focus();

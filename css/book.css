@@ -1,0 +1,40 @@
+/* Translated PDF ("book") as printed / exported. js/pdf/print.js inlines this file. Always light, print-first. */
+
+@page { margin: 18mm 16mm; }
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; color: #1c2126; background: #fff;
+  font: 11.5pt/1.6 Georgia, "Times New Roman", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
+}
+
+.cover { min-height: 60vh; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.cover h1 { font-size: 26pt; font-weight: 600; margin: 0 0 12pt; }
+.cover p { color: #6b7680; font: 10pt/1.5 system-ui, "Segoe UI", sans-serif; margin: 0; }
+
+.page { break-before: page; }
+.pnum { text-align: center; color: #9aa3ab; font: 9pt system-ui, "Segoe UI", sans-serif; margin-bottom: 10pt; }
+.text p { margin: 0 0 .8em; text-align: justify; }
+.text h4 { margin: 1em 0 .5em; font-size: 13pt; }
+.text strong { font-weight: 700; }
+.md-list { margin: 0 0 .8em; }
+.li { position: relative; margin: .2em 0; }
+.mk { position: absolute; color: #6b7680; }
+
+figure { margin: 14pt 0; text-align: center; break-inside: avoid; }
+figure img { max-width: 100%; max-height: 230mm; }
+
+.skipped { color: #9a3412; font: italic 10pt system-ui, "Segoe UI", sans-serif; }
+
+.notes h2 { font: 600 13pt system-ui, "Segoe UI", sans-serif; color: #0f766e; margin: 0 0 12pt; }
+.note { display: flex; gap: 14pt; align-items: flex-start; margin-bottom: 14pt; break-inside: avoid; }
+.note img { width: 45mm; flex: none; border: 1px solid #e1e5e9; border-radius: 4px; }
+.note p { margin: 0 0 .5em; }
+.note strong { color: #0f766e; }
+
+/* Reading the exported file on screen */
+@media screen {
+  body { background: #f6f7f8; }
+  .cover, .page { max-width: 760px; margin: 0 auto 16px; background: #fff; padding: 32px 40px; border: 1px solid #e1e5e9; }
+  .cover { min-height: 0; margin-top: 24px; }
+}

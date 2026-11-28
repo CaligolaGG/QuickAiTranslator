@@ -1,0 +1,2 @@
+pdf.js 6.5.438 (Mozilla, Apache-2.0) from the npm package pdfjs-dist.
+Only the files the app needs are kept: build/pdf.min.mjs, build/pdf.worker.min.mjs, cmaps/, standard_fonts/, iccs/, wasm/ (without the QuickJS scripting sandbox).

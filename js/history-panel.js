@@ -52,6 +52,11 @@ export function setActive(id) {
 // ---------- rendering ----------
 function entryMeta(e) {
   const meta = [`${langCode(e.src)} → ${langCode(e.tgt)}`, shortDate(e.ts)];
+  if (e.kind === "pdf") {
+    meta.push(e.range[0] === e.range[1] ? `PDF p. ${e.range[0]}` : `PDF p. ${e.range[0]}–${e.range[1]}`);
+    if (e.stopped) meta.push("stopped");
+    return meta.join(" · ");
+  }
   if (e.images.length && e.text) meta.push(`${e.images.length} img`);
   if (e.translationOnly) meta.push("translation only");
   if (e.advanced) meta.push("advanced");
@@ -78,7 +83,8 @@ function renderItem(e, i) {
       <div class="h-title">${escapeHtml(entryTitle(e))}</div>
       <div class="h-meta">${escapeHtml(entryMeta(e))}</div>
     </div>
-    ${e.images.length ? `<img class="h-thumb" alt="" src="${jpegUrl(e.images[0])}">` : ""}
+    ${e.kind === "pdf" ? `<span class="h-thumb h-pdf">PDF</span>`
+      : e.images.length ? `<img class="h-thumb" alt="" src="${jpegUrl(e.images[0])}">` : ""}
     <button class="h-export" title="Export entry" aria-label="Export entry">⤓</button>`;
 
   li.querySelector(".h-export").onclick = (ev) => { ev.stopPropagation(); exportEntry(e); };

@@ -1,14 +1,16 @@
-// Input card: model and language pickers, text box, attached images, switches, warnings.
+// Input card: server/model and language pickers, text box, attached images or PDF, switches, warnings.
 
 import { els, state } from "./state.js";
 import { LANGS, DEFAULT_SRC, DEFAULT_TGT, findLang } from "./config.js";
 import { prefs } from "./storage.js";
 import { toJpegBase64, jpegUrl } from "./images.js";
 import { escapeHtml, plural } from "./utils.js";
+import { initPdfPanel, loadPdfFile, setPdf, pdfProblem } from "./pdf/panel.js";
 
 export function initEditor() {
   initLanguages();
   initImageInput();
+  initPdfPanel({ onChange: () => { syncSwitches(); validate(); } });
 
   els.refresh.onclick = () => loadModels();
   els.server.onchange = () => selectServer(els.server.value);
@@ -26,8 +28,12 @@ export function initEditor() {
 }
 
 // Advanced explanation has no effect without the notes section, so it's disabled in Translation only mode.
+// A PDF is always translated in book mode (translation only, page by page), so all three switches are off then.
 function syncSwitches() {
-  els.adv.disabled = els.tonly.checked;
+  const pdf = !!state.pdf;
+  els.tonly.disabled = pdf;
+  els.manga.disabled = pdf;
+  els.adv.disabled = els.tonly.checked || pdf;
 }
 
 // ---------- languages ----------
@@ -129,16 +135,26 @@ function initImageInput() {
   window.addEventListener("dragover", (e) => e.preventDefault());
   window.addEventListener("drop", (e) => e.preventDefault());
 
-  // Paste images from the clipboard anywhere on the page (text pastes behave normally).
+  // Paste images or a PDF from the clipboard anywhere on the page (text pastes behave normally).
   document.addEventListener("paste", (e) => {
     const files = [...(e.clipboardData?.items || [])]
-      .filter((it) => it.kind === "file" && it.type.startsWith("image/"))
+      .filter((it) => it.kind === "file" && (it.type.startsWith("image/") || it.type === "application/pdf"))
       .map((it) => it.getAsFile());
     if (files.length) { e.preventDefault(); addFiles(files); }
   });
 }
 
+const isPdf = (f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name || "");
+
+// A PDF takes over the input (one at a time); otherwise images are attached.
 function addFiles(files) {
+  if (state.controller) return;
+  const pdf = [...files].find(isPdf);
+  if (pdf) {
+    loadPdfFile(pdf).then((error) => error && showWarn(error));
+    return;
+  }
+  if (state.pdf) return;
   for (const file of [...files].filter((f) => f.type.startsWith("image/"))) {
     toJpegBase64(file)
       .then((b64) => { state.images.push({ b64, url: jpegUrl(b64) }); renderThumbs(); })
@@ -167,17 +183,37 @@ export function closeViewer() { els.viewer.classList.add("hidden"); }
 
 // ---------- validation & warnings ----------
 export function validate() {
+  if (state.pdf) return validatePdf();
   const m = currentModel();
   // vision is null when the server can't tell (generic OpenAI-compatible servers): allow images then.
   const imagesNeedVision = state.images.length && m && m.vision === false;
   let msg = "";
   if (imagesNeedVision) msg = `“${escapeHtml(m.name)}” can't read images. Pick a model marked <b>· vision</b>.`;
   else if (els.src.value === els.tgt.value) msg = "Source and target languages are the same.";
-  msg = msg || state.errorMsg || state.configError;
-  if (msg !== els.warn.innerHTML) els.warn.innerHTML = msg;
+  showMessage(msg);
 
   const empty = !state.images.length && !els.text.value.trim();
   els.go.disabled = !!state.controller || !m || empty || !!imagesNeedVision;
+  if (!state.controller) els.go.textContent = "Translate";
+}
+
+// A text-only model can still translate a PDF's text; scanned pages and image notes are skipped.
+function validatePdf() {
+  const m = currentModel();
+  const range = pdfProblem();
+  let msg = range;
+  if (!msg && els.src.value === els.tgt.value) msg = "Source and target languages are the same.";
+  if (!msg && m && m.vision === false) {
+    msg = `“${escapeHtml(m.name)}” can't read images: scanned pages and the text inside images will be skipped.`;
+  }
+  showMessage(msg);
+  els.go.disabled = !!state.controller || !m || !!range;
+  if (!state.controller) els.go.textContent = "Translate PDF";
+}
+
+function showMessage(msg) {
+  msg = msg || state.errorMsg || state.configError;
+  if (msg !== els.warn.innerHTML) els.warn.innerHTML = msg;
 }
 
 // Shows an error until the next attempt (validation messages take priority).
@@ -188,12 +224,14 @@ export function showWarn(html) {
 
 export function setRunning(on) {
   els.stop.classList.toggle("hidden", !on);
-  els.go.textContent = on ? "Translating…" : "Translate";
-  validate();
+  if (on) els.go.textContent = "Translating…";
+  validate(); // restores the idle label
 }
 
 // ---------- read / fill the form ----------
 // Snapshot of the current request (later edits don't change what gets saved in history).
+export { readPdfOptions } from "./pdf/panel.js";
+
 export function readRequest() {
   return {
     server: state.backend.name,
@@ -209,6 +247,7 @@ export function readRequest() {
 }
 
 export function fillFromEntry(e, manga) {
+  setPdf(null); // the original PDF isn't stored in history
   els.text.value = e.text || "";
   state.images = e.images.map((b64) => ({ b64, url: jpegUrl(b64) }));
   if (findLang(e.src)) els.src.value = e.src;
@@ -228,6 +267,7 @@ export function fillFromEntry(e, manga) {
 }
 
 export function resetEditor() {
+  setPdf(null);
   els.text.value = "";
   state.images = [];
   renderThumbs();

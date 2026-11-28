@@ -2,6 +2,8 @@
 // { id, ts, server, model, src, tgt, translationOnly, advanced, manga, text, images: [b64], prompt, output, stopped,
 //   thinking, thinkingSeconds, durationSeconds }  (thinking: the model's reasoning, only for thinking models;
 //   durationSeconds: total response time)
+// Translated PDFs have kind: "pdf" plus { pdfName, pageCount, range: [from, to],
+//   pages: [{ n, translation, images: [{ b64, notes }], note }] } (text "", images [], output "").
 
 import { plural } from "./utils.js";
 
@@ -9,6 +11,7 @@ import { plural } from "./utils.js";
 export const isManga = (e) => !!(e.manga ?? e.ltr === false);
 
 export function entryTitle(e) {
+  if (e.kind === "pdf") return e.pdfName;
   const text = (e.text || "").replace(/\s+/g, " ").trim();
   return text || plural(e.images.length, "image");
 }

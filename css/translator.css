@@ -33,6 +33,27 @@ textarea {
   border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 13px; line-height: 20px; cursor: pointer; padding: 0;
 }
 
+/* ---------- PDF panel (replaces the text box when a PDF is loaded) ---------- */
+.drop.has-pdf textarea, .drop.has-pdf .thumbs { display: none; }
+.pdf-panel { padding: 12px; display: grid; gap: 12px; }
+.pdf-file { display: flex; align-items: center; gap: 12px; }
+.pdf-badge {
+  flex: none; width: 42px; height: 50px; border-radius: 6px; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .04em;
+}
+.pdf-meta { flex: 1; min-width: 0; }
+.pdf-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pdf-info { font-size: 12px; color: var(--muted); }
+.pdf-options { display: flex; flex-wrap: wrap; gap: 10px 32px; }
+.pdf-options fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.pdf-options legend { font-size: 12px; color: var(--muted); font-weight: 500; margin-bottom: 4px; padding: 0; }
+.pdf-options label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.pdf-options input[type=radio] { accent-color: var(--accent); margin: 0; }
+.pdf-options input[type=number] {
+  width: 64px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); font: inherit;
+}
+.pdf-options input[type=number]:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+
 /* ---------- warnings & actions ---------- */
 .warn { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 13px; background: var(--danger-soft); color: var(--danger); }
 .warn:empty { display: none; }
@@ -60,6 +81,21 @@ textarea {
 #output .li { position: relative; margin: .2em 0; }
 #output .mk { position: absolute; color: var(--muted); }
 #output .placeholder { color: var(--muted); }
+
+/* Translated PDF shown in the app */
+.book-status {
+  font-size: 13px; color: var(--accent); background: var(--accent-soft); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px;
+}
+.book-page { padding: 4px 0 14px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+.book-page:last-child { border-bottom: 0; margin-bottom: 0; }
+.book-pnum { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.book-imgs { display: grid; gap: 12px; margin-top: 10px; }
+.book-imgs figure { margin: 0; display: grid; grid-template-columns: minmax(0, 220px) 1fr; gap: 12px; align-items: start; }
+.book-imgs img { width: 100%; border-radius: 6px; border: 1px solid var(--border); }
+.book-imgs figcaption { font-size: 13px; }
+.book-note { font-size: 12px; color: var(--muted); font-style: italic; }
+.book-done { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+.book-done span { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 1px 8px; color: var(--text); }
 
 /* Model reasoning (thinking models): collapsed by default, pulses while the model is still thinking. */
 details.thinking { margin: 0 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); font-size: 13px; }

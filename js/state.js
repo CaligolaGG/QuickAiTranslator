@@ -9,6 +9,9 @@ export const els = {
   text: $("text"), drop: $("drop"), thumbs: $("thumbs"), pick: $("pick"), file: $("file"), warn: $("warn"),
   go: $("go"), stop: $("stop"), clear: $("clear"), manga: $("manga"), tonly: $("tonly"), adv: $("adv"),
   viewer: $("viewer"),
+  // PDF panel
+  pdfPanel: $("pdfPanel"), pdfName: $("pdfName"), pdfInfo: $("pdfInfo"), pdfRemove: $("pdfRemove"),
+  pdfFrom: $("pdfFrom"), pdfTo: $("pdfTo"), savePdf: $("savePdf"),
   // result
   output: $("output"), promptView: $("promptView"), copy: $("copy"), export: $("export"),
   outTime: $("outTime"), thinkBox: $("thinkBox"), thinkLabel: $("thinkLabel"), thinkText: $("thinkText"),
@@ -22,6 +25,8 @@ export const state = {
   configError: "",   // shown when config.json couldn't be read
   models: [],        // [{ name, vision (true/false/null = unknown), thinking }]
   images: [],        // [{ url, b64 }] attached to the current request
+  pdf: null,         // loaded PDF { doc, name, pageCount } (replaces text/images while set)
+  book: null,        // translated PDF shown in the result (see js/pdf/book.js)
   controller: null,  // AbortController of the running translation (null when idle)
   rawOutput: "",     // model output as received
   rawThinking: "",   // model reasoning as received (thinking models)

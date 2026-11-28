@@ -1,14 +1,21 @@
 # Serves the app on http://localhost:8765 so the browser is allowed to call Ollama.
 # Uses only built-in .NET (HttpListener) - nothing to install. Close the window to stop.
-# Only .html/.css/.js/.json files inside this folder are served.
+# Only the file types listed in $types, inside this folder, are served.
 $port = 8765
 $url  = "http://localhost:$port/"
 $root = [System.IO.Path]::GetFullPath($PSScriptRoot)
 $types = @{
-    '.html' = 'text/html; charset=utf-8'
-    '.css'  = 'text/css; charset=utf-8'
-    '.js'   = 'text/javascript; charset=utf-8'
-    '.json' = 'application/json; charset=utf-8'
+    '.html'  = 'text/html; charset=utf-8'
+    '.css'   = 'text/css; charset=utf-8'
+    '.js'    = 'text/javascript; charset=utf-8'
+    '.mjs'   = 'text/javascript; charset=utf-8'
+    '.json'  = 'application/json; charset=utf-8'
+    # pdf.js (vendor/pdfjs): decoders, character maps, fonts, color profiles
+    '.wasm'  = 'application/wasm'
+    '.bcmap' = 'application/octet-stream'
+    '.pfb'   = 'application/octet-stream'
+    '.ttf'   = 'font/ttf'
+    '.icc'   = 'application/octet-stream'
 }
 
 $listener = New-Object System.Net.HttpListener

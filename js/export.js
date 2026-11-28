@@ -5,6 +5,7 @@ import { renderMarkdown } from "./markdown.js";
 import { cleanOutput } from "./prompt.js";
 import { entryTitle, isManga } from "./entry.js";
 import { escapeHtml, downloadFile, formatDuration } from "./utils.js";
+import { downloadBookHtml } from "./pdf/print.js";
 
 let exportCss = null;
 async function loadExportCss() {
@@ -20,6 +21,7 @@ async function loadExportCss() {
 }
 
 export async function exportEntry(e) {
+  if (e.kind === "pdf") return downloadBookHtml(e); // translated PDF: same layout as "Save as PDF"
   const css = await loadExportCss();
   const d = new Date(e.ts);
   const title = entryTitle(e).slice(0, 60);

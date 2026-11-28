@@ -2,7 +2,7 @@
 
 A small, minimal web app for translating **text or images** with the AI models you run locally in [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) (or any OpenAI-compatible server).
 
-No installs, no build step, no dependencies: just HTML, CSS and plain JavaScript, served by a tiny PowerShell script that ships with Windows.
+No installs and no build step: just HTML, CSS and plain JavaScript, served by a tiny PowerShell script that ships with Windows. The only third-party code is [pdf.js](https://mozilla.github.io/pdf.js/), stored locally in `vendor/` for reading PDFs.
 
 ![Quick AI Translator: history sidebar, model and language pickers, and a Japanese → English translation with romanization and notes](docs/screenshot.png)
 
@@ -11,6 +11,7 @@ No installs, no build step, no dependencies: just HTML, CSS and plain JavaScript
 - **Server picker** (Ollama, LM Studio, or any server you add to `config.json`) and **model picker** with the models available there (models that can read images are marked `· vision`).
 - **Language pair** selector (default Japanese → English) with a ⇄ button to swap them.
 - **Text or images**: type/paste text, or drag & drop, paste (Ctrl+V) or pick one or more images.
+- **PDFs / books**: drop a PDF, pick all pages (default) or a range, and get the translation in the app or as a **translated PDF** (see below).
 - **Structured reply**: transcribed text, translation, and the **romanization** when a language doesn't use the Latin alphabet (of the original text, of the translation, or both), followed by **Extra explanations and notes**.
 - **Translation only** switch: reply with just the transcription, romanization and translation, no explanations.
 - **Advanced explanation** switch: section-by-section breakdown of the text (grammar, nuance…) plus notes on the characters used (e.g. kanji meanings and readings).
@@ -31,6 +32,24 @@ No installs, no build step, no dependencies: just HTML, CSS and plain JavaScript
 ```powershell
 ollama pull qwen2.5vl:7b
 ```
+
+## Translating PDFs
+
+Drop a PDF on the input box (or use **Choose files**). The text box is replaced by a PDF panel:
+
+- **Pages**: *All pages* (default) or *From … to …*.
+- **Output**: *Show in the app* (the translation appears page by page as it's done) or *Translated PDF* (when finished, the print dialog opens: choose **Save as PDF**).
+
+PDFs are translated in **book mode**: one page at a time, translation only (no romanization or notes), with the end of the previous page given as context so names and tone stay consistent. The three switches don't apply and are disabled.
+
+- **Text pages** are extracted with pdf.js and work with any model.
+- **Images** inside a page are kept as they are. With a vision model, the text inside each image is transcribed and translated, and the translated PDF gets an **Image notes** page right after that page.
+- **Scanned pages** (no text layer) are read by a vision model from an image of the page. Pages that are mostly a picture are kept as images instead.
+- A text-only model still translates the text; scanned pages and image notes are skipped (the app tells you).
+
+The translated PDF has a title page, then one page per source page. It's produced through the browser's print dialog, so every script prints with your system fonts. Every PDF translation is saved in History as one entry: reopen it to read it, **Save as PDF** again, or **Export** it as HTML. The original PDF isn't stored.
+
+Speed: an 8B model takes a few seconds per text page on a mid-range GPU (about 3 s/page in testing), plus a few seconds per image. A 300-page novel is roughly 15–30 minutes. Thinking models are much slower.
 
 ## Configuring servers
 
@@ -73,9 +92,10 @@ History lives in the browser's IndexedDB and preferences (server, model per serv
 ```
 index.html            markup
 config.json           LLM servers shown in the Server picker
-start.cmd, serve.ps1  launcher + static server (localhost only, serves .html/.css/.js/.json)
-css/                  base, layout, history, translator, export styles
+start.cmd, serve.ps1  launcher + static server (localhost only, serves the app's file types only)
+css/                  base, layout, history, translator, export, book (translated PDF) styles
 docs/                 README screenshot
+vendor/pdfjs/         pdf.js 6.5.438 (Mozilla, Apache-2.0): library, worker, CJK character maps, fonts, decoders
 js/
   app.js              entry point: translate, open entry, shortcuts
   editor.js           server/model/language pickers, images, switches, warnings
@@ -83,6 +103,8 @@ js/
   history-panel.js    history list, selection, delete, export button
   prompt.js           prompt building and reply clean-up
   backends/           index.js (reads config.json), ollama.js, openai.js, stream.js
+  pdf/                reader.js (pdf.js), book.js (page-by-page translation), prompts.js,
+                      panel.js (PDF options), print.js (translated PDF / HTML)
   storage.js          localStorage prefs + IndexedDB history
   export.js           HTML export
   markdown.js         minimal Markdown renderer

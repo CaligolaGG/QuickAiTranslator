@@ -1,0 +1,2 @@
+# Keep vendored third-party files (pdf.js) byte-identical to the upstream release.
+vendor/** -text

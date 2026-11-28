@@ -55,12 +55,41 @@
       </div>
 
       <div class="drop" id="drop">
-        <textarea id="text" placeholder="Type or paste text… or drop / paste (Ctrl+V) images here"></textarea>
+        <textarea id="text" placeholder="Type or paste text… or drop / paste (Ctrl+V) images or a PDF here"></textarea>
         <div class="thumbs" id="thumbs"></div>
+
+        <!-- Shown instead of the text box when a PDF is loaded -->
+        <div class="pdf-panel hidden" id="pdfPanel">
+          <div class="pdf-file">
+            <span class="pdf-badge">PDF</span>
+            <div class="pdf-meta">
+              <div class="pdf-name" id="pdfName"></div>
+              <div class="pdf-info" id="pdfInfo"></div>
+            </div>
+            <button class="icon-btn" id="pdfRemove" title="Remove PDF" aria-label="Remove PDF">×</button>
+          </div>
+          <div class="pdf-options">
+            <fieldset>
+              <legend>Pages</legend>
+              <label><input type="radio" name="pdfPages" value="all" checked> All pages</label>
+              <label class="pdf-range">
+                <input type="radio" name="pdfPages" value="range"> From
+                <input type="number" id="pdfFrom" min="1" value="1" aria-label="First page"> to
+                <input type="number" id="pdfTo" min="1" value="1" aria-label="Last page">
+              </label>
+            </fieldset>
+            <fieldset>
+              <legend>Output</legend>
+              <label><input type="radio" name="pdfOut" value="app" checked> Show in the app</label>
+              <label><input type="radio" name="pdfOut" value="pdf"> Translated PDF</label>
+            </fieldset>
+          </div>
+        </div>
+
         <div class="drop-hint">
-          <span>Images: drag &amp; drop, paste, or</span>
+          <span>Images or a PDF: drag &amp; drop, paste, or</span>
           <button class="link-btn" id="pick">Choose files</button>
-          <input type="file" id="file" accept="image/*" multiple class="hidden">
+          <input type="file" id="file" accept="image/*,application/pdf,.pdf" multiple class="hidden">
         </div>
       </div>
 
@@ -92,6 +121,7 @@
           <span class="out-time" id="outTime" title="Response time"></span>
         </div>
         <div class="out-tools">
+          <button class="link-btn hidden" id="savePdf" title="Open the print dialog to save the translated book as a PDF">Save as PDF</button>
           <button class="link-btn hidden" id="export" title="Download this entry as an HTML file">Export</button>
           <button class="link-btn" id="copy">Copy</button>
         </div>

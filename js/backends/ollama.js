@@ -24,14 +24,16 @@ export function ollamaBackend(name, url) {
     },
 
     // Streams the reply: onText for the answer, onThinking for the model's reasoning.
-    async streamChat({ model, prompt, images }, { signal, onText, onThinking }) {
+    // numCtx optionally sets the context size in tokens (PDF pages ask for 8k).
+    async streamChat({ model, prompt, images, numCtx }, { signal, onText, onThinking }) {
       const message = { role: "user", content: prompt };
       if (images.length) message.images = images; // base64 without the data: prefix
       const body = { model: model.name, messages: [message], stream: true };
       // Thinking models can reason for thousands of tokens before answering and overflow Ollama's default
       // context (often 4096 tokens), ending with no answer. Give them more room, but not so much that an
       // 8B model stops fitting in 8 GB of VRAM (16k made it spill to the CPU and run ~3x slower).
-      if (model.thinking) body.options = { num_ctx: THINKING_CONTEXT };
+      const ctx = numCtx || (model.thinking ? THINKING_CONTEXT : 0);
+      if (ctx) body.options = { num_ctx: ctx };
       // Hybrid models (e.g. qwen3) skip reasoning with this; "thinking-only" models (e.g. qwen3-vl-thinking)
       // ignore it and still reason, which is streamed into the Thinking panel.
       if (model.thinking) body.think = false;

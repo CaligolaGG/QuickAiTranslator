@@ -21,6 +21,7 @@
 .h-title { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .h-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
 .h-thumb { width: 36px; height: 36px; flex: none; border-radius: 6px; object-fit: cover; border: 1px solid var(--border); }
+.h-pdf { display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-size: 10px; font-weight: 700; border: 0; }
 
 .h-export {
   flex: none; width: 26px; height: 26px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel);

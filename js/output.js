@@ -3,7 +3,9 @@
 import { els, state } from "./state.js";
 import { cleanOutput, extractThinking } from "./prompt.js";
 import { renderMarkdown } from "./markdown.js";
-import { formatDuration } from "./utils.js";
+import { formatDuration, escapeHtml } from "./utils.js";
+import { jpegUrl } from "./images.js";
+import { bookToText } from "./pdf/print.js";
 
 const PLACEHOLDER = `<span class="placeholder">The translation will appear here.</span>`;
 
@@ -35,6 +37,38 @@ function renderThinking(active) {
     els.thinkText.textContent = thinking;
     if (atBottom) els.thinkText.scrollTop = els.thinkText.scrollHeight; // follow the stream unless scrolled up
   }
+}
+
+// ---------- translated PDF ("book") ----------
+// `status` is the progress line while translating. `compact` (output = translated PDF) lists the finished
+// pages instead of showing their text; the full book is still saved and can be reopened from History.
+export function renderBook(book, { status = "", compact = false } = {}) {
+  state.book = book;
+  const head = status ? `<div class="book-status">${escapeHtml(status)}</div>` : "";
+  let body;
+  if (compact) {
+    body = book.pages.length
+      ? `<div class="book-done">Translated pages: ${book.pages.map((p) => `<span>${p.n}</span>`).join("")}</div>`
+      : "";
+  } else {
+    body = book.pages.map(renderBookPage).join("");
+  }
+  els.output.innerHTML = head + body || `<span class="placeholder">No pages translated.</span>`;
+  els.savePdf.classList.toggle("hidden", !book.pages.length || !!state.controller);
+}
+
+function renderBookPage(p) {
+  const images = p.images.map((img) => `
+    <figure>
+      <img src="${jpegUrl(img.b64)}" alt="">
+      ${img.notes ? `<figcaption>${renderMarkdown(img.notes)}</figcaption>` : ""}
+    </figure>`).join("");
+  return `<section class="book-page">
+      <div class="book-pnum">Page ${p.n}</div>
+      ${p.translation ? renderMarkdown(p.translation) : ""}
+      ${images ? `<div class="book-imgs">${images}</div>` : ""}
+      ${p.note ? `<p class="book-note">${escapeHtml(p.note)}</p>` : ""}
+    </section>`;
 }
 
 // ---------- response time ----------
@@ -73,6 +107,8 @@ export function scheduleRender() {
 export function showPrompt(text) { els.promptView.textContent = text; }
 
 export function resetOutput() {
+  state.book = null;
+  els.savePdf.classList.add("hidden");
   state.rawOutput = "";
   state.rawThinking = "";
   state.thinkingStart = 0;
@@ -86,8 +122,8 @@ export function resetOutput() {
 }
 
 async function copyResult() {
-  const text = els.output.innerText.trim();
-  if (!text || !state.rawOutput) return;
+  const text = state.book ? bookToText(state.book) : els.output.innerText.trim();
+  if (!text || (!state.rawOutput && !state.book)) return;
   try {
     await navigator.clipboard.writeText(text);
     els.copy.textContent = "Copied";
