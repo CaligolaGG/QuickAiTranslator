@@ -5,7 +5,8 @@
 
 /* ---------- model & languages ---------- */
 .model-row { display: flex; gap: 8px; align-items: end; margin-bottom: 14px; }
-.model-row > div { flex: 1; }
+.model-row > div { flex: 1; min-width: 0; }
+.model-row > .server-col { flex: 0 0 150px; }
 .lang-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: end; }
 
 /* ---------- text & image drop zone ---------- */
@@ -56,6 +57,16 @@ textarea {
 #output .li { position: relative; margin: .2em 0; }
 #output .mk { position: absolute; color: var(--muted); }
 #output .placeholder { color: var(--muted); }
+
+/* Model reasoning (thinking models): collapsed by default, pulses while the model is still thinking. */
+details.thinking { margin: 0 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); font-size: 13px; }
+.thinking summary { padding: 8px 12px; user-select: none; }
+.thinking.active #thinkLabel { color: var(--accent); animation: pulse 1.4s ease-in-out infinite; }
+.thinking pre {
+  margin: 0; padding: 0 12px 12px; max-height: 260px; overflow-y: auto; background: none;
+  white-space: pre-wrap; font: inherit; font-size: 12px; color: var(--muted);
+}
+@keyframes pulse { 50% { opacity: .45; } }
 
 .cursor::after { content: "▍"; color: var(--accent); animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }

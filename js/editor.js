@@ -1,9 +1,8 @@
 // Input card: model and language pickers, text box, attached images, switches, warnings.
 
 import { els, state } from "./state.js";
-import { LANGS, DEFAULT_SRC, DEFAULT_TGT, OLLAMA_URL, findLang } from "./config.js";
+import { LANGS, DEFAULT_SRC, DEFAULT_TGT, findLang } from "./config.js";
 import { prefs } from "./storage.js";
-import { fetchModels } from "./ollama.js";
 import { toJpegBase64, jpegUrl } from "./images.js";
 import { escapeHtml, plural } from "./utils.js";
 
@@ -11,8 +10,9 @@ export function initEditor() {
   initLanguages();
   initImageInput();
 
-  els.refresh.onclick = loadModels;
-  els.model.onchange = () => { prefs.set("model", els.model.value); validate(); };
+  els.refresh.onclick = () => loadModels();
+  els.server.onchange = () => selectServer(els.server.value);
+  els.model.onchange = () => { prefs.set(modelPrefKey(), els.model.value); validate(); };
   els.text.addEventListener("input", validate);
 
   // Translation only and Advanced explanation are remembered; Manga-Translation always starts off.
@@ -52,26 +52,57 @@ function saveLangs() {
   validate();
 }
 
+// ---------- servers (from config.json) ----------
+export function initServers(backends) {
+  state.backends = backends;
+  els.server.innerHTML = backends.map((b) => `<option value="${escapeHtml(b.name)}">${escapeHtml(b.name)}</option>`).join("");
+  const saved = prefs.get("server", "");
+  els.server.value = backends.some((b) => b.name === saved) ? saved : backends[0].name;
+  state.backend = backends.find((b) => b.name === els.server.value);
+}
+
+// Switches to another server and loads its models (optionally selecting `preferredModel`).
+export async function selectServer(name, preferredModel) {
+  const backend = state.backends.find((b) => b.name === name);
+  if (!backend) return;
+  state.backend = backend;
+  els.server.value = name;
+  prefs.set("server", name);
+  await loadModels(preferredModel);
+}
+
+// The last used model is remembered per server ("model" is the key used before servers existed).
+const modelPrefKey = () => `model:${state.backend.name}`;
+const savedModel = () => prefs.get(modelPrefKey(), state.backend.kind === "ollama" ? prefs.get("model", "") : "");
+
 // ---------- models ----------
-export async function loadModels() {
-  setStatus("", "Connecting to Ollama…");
+export async function loadModels(preferredModel) {
+  const backend = state.backend;
+  setStatus("", `Connecting to ${backend.name}…`);
   state.errorMsg = "";
+  state.models = [];
+  els.model.innerHTML = `<option value="">Loading…</option>`;
+  validate();
+
+  let models;
   try {
-    state.models = await fetchModels();
+    models = await backend.fetchModels();
   } catch {
-    state.models = [];
+    if (state.backend !== backend) return; // the user switched server meanwhile
     els.model.innerHTML = `<option value="">—</option>`;
-    setStatus("err", "Ollama unreachable");
-    showWarn(`Can't reach Ollama at <code>${OLLAMA_URL}</code>. Make sure Ollama is running, then press ↻.`);
+    setStatus("err", `${backend.name} unreachable`);
+    showWarn(backend.unreachableHint);
     return;
   }
+  if (state.backend !== backend) return;
 
-  els.model.innerHTML = state.models.length
-    ? state.models.map((m) => `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)}${m.vision ? "  · vision" : ""}</option>`).join("")
-    : `<option value="">No models installed</option>`;
-  const saved = prefs.get("model", "");
-  if (state.models.some((m) => m.name === saved)) els.model.value = saved;
-  setStatus("ok", `Ollama · ${plural(state.models.length, "model")}`);
+  state.models = models;
+  els.model.innerHTML = models.length
+    ? models.map((m) => `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)}${m.vision ? "  · vision" : ""}</option>`).join("")
+    : `<option value="">No models available</option>`;
+  const wanted = [preferredModel, savedModel()].find((n) => n && models.some((m) => m.name === n));
+  if (wanted) els.model.value = wanted;
+  setStatus("ok", `${backend.name} · ${plural(models.length, "model")}`);
   validate();
 }
 
@@ -137,11 +168,12 @@ export function closeViewer() { els.viewer.classList.add("hidden"); }
 // ---------- validation & warnings ----------
 export function validate() {
   const m = currentModel();
-  const imagesNeedVision = state.images.length && m && !m.vision;
+  // vision is null when the server can't tell (generic OpenAI-compatible servers): allow images then.
+  const imagesNeedVision = state.images.length && m && m.vision === false;
   let msg = "";
   if (imagesNeedVision) msg = `“${escapeHtml(m.name)}” can't read images. Pick a model marked <b>· vision</b>.`;
   else if (els.src.value === els.tgt.value) msg = "Source and target languages are the same.";
-  msg = msg || state.errorMsg;
+  msg = msg || state.errorMsg || state.configError;
   if (msg !== els.warn.innerHTML) els.warn.innerHTML = msg;
 
   const empty = !state.images.length && !els.text.value.trim();
@@ -164,6 +196,7 @@ export function setRunning(on) {
 // Snapshot of the current request (later edits don't change what gets saved in history).
 export function readRequest() {
   return {
+    server: state.backend.name,
     model: els.model.value,
     src: els.src.value,
     tgt: els.tgt.value,
@@ -180,7 +213,12 @@ export function fillFromEntry(e, manga) {
   state.images = e.images.map((b64) => ({ b64, url: jpegUrl(b64) }));
   if (findLang(e.src)) els.src.value = e.src;
   if (findLang(e.tgt)) els.tgt.value = e.tgt;
-  if (state.models.some((m) => m.name === e.model)) els.model.value = e.model;
+  // Entries from another server switch to it (models load in the background); older entries have no server.
+  if (e.server && state.backend && e.server !== state.backend.name && state.backends.some((b) => b.name === e.server)) {
+    selectServer(e.server, e.model);
+  } else if (state.models.some((m) => m.name === e.model)) {
+    els.model.value = e.model;
+  }
   els.tonly.checked = !!e.translationOnly;
   els.adv.checked = !!e.advanced;
   syncSwitches();

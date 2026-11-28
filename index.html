@@ -31,6 +31,10 @@
 
     <section class="card">
       <div class="model-row">
+        <div class="server-col">
+          <label class="small" for="server">Server</label>
+          <select id="server" title="LLM servers are listed in config.json"></select>
+        </div>
         <div>
           <label class="small" for="model">Model</label>
           <select id="model"></select>
@@ -89,6 +93,10 @@
           <button class="link-btn" id="copy">Copy</button>
         </div>
       </div>
+      <details class="thinking hidden" id="thinkBox">
+        <summary><span id="thinkLabel">Thinking…</span></summary>
+        <pre id="thinkText"></pre>
+      </details>
       <div id="output"><span class="placeholder">The translation will appear here.</span></div>
       <details>
         <summary>Prompt sent</summary>

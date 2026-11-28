@@ -1,6 +1,5 @@
-// Static configuration: Ollama address, defaults and the supported languages.
+// Static configuration: defaults and the supported languages. LLM servers are configured in /config.json.
 
-export const OLLAMA_URL = "http://localhost:11434";
 export const MAX_IMAGE_SIDE = 2000; // larger images are downscaled before being sent
 export const DEFAULT_SRC = "Japanese";
 export const DEFAULT_TGT = "English";

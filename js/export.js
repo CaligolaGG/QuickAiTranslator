@@ -26,7 +26,7 @@ export async function exportEntry(e) {
   const meta = [
     `${e.src} → ${e.tgt}`,
     d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }),
-    e.model,
+    e.server ? `${e.server}: ${e.model}` : e.model,
     e.translationOnly && "translation only",
     e.advanced && "advanced explanation",
     isManga(e) && e.images.length && "manga translation",
@@ -51,6 +51,7 @@ ${css}
   ${imgs ? `<section class="card"><h2>Image${e.images.length > 1 ? "s" : ""}</h2><div class="imgs">${imgs}</div></section>` : ""}
   ${e.text ? `<section class="card"><h2>Text</h2><div class="src">${escapeHtml(e.text)}</div></section>` : ""}
   <section class="card"><h2>Result</h2>${renderMarkdown(cleanOutput(e.output))}</section>
+  ${e.thinking ? `<details><summary>Model reasoning</summary><pre>${escapeHtml(e.thinking.trim())}</pre></details>` : ""}
   <details><summary>Prompt sent</summary><pre>${escapeHtml(e.prompt)}</pre></details>
 </main>
 </body>

@@ -1,0 +1,4 @@
+{
+  "Ollama": "http://localhost:11434",
+  "LmStudio": "http://localhost:1234"
+}

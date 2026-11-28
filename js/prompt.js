@@ -86,6 +86,11 @@ function notesInstructions({ src, tgt, romOrig, romTrans, advanced }) {
 // Prompt as shown in the "Prompt sent" panel (images are not text, so just note how many).
 export const promptWithImageNote = (prompt, n) => prompt + (n ? `\n\n[+ ${plural(n, "image")}]` : "");
 
+// Reasoning a model wrote inline as <think>…</think> (models without Ollama's separate thinking field).
+export function extractThinking(s) {
+  return [...s.matchAll(/<think>([\s\S]*?)(?:<\/think>|$)/g)].map((m) => m[1].trim()).filter(Boolean).join("\n\n");
+}
+
 // Removes <think> blocks and normalizes the notes heading: bold, with an empty line before it.
 export function cleanOutput(s) {
   return s
