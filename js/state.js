@@ -11,7 +11,7 @@ export const els = {
   viewer: $("viewer"),
   // result
   output: $("output"), promptView: $("promptView"), copy: $("copy"), export: $("export"),
-  thinkBox: $("thinkBox"), thinkLabel: $("thinkLabel"), thinkText: $("thinkText"),
+  outTime: $("outTime"), thinkBox: $("thinkBox"), thinkLabel: $("thinkLabel"), thinkText: $("thinkText"),
   // history
   history: $("history"), selAll: $("selAll"), delSel: $("delSel"),
 };
@@ -27,6 +27,8 @@ export const state = {
   rawThinking: "",   // model reasoning as received (thinking models)
   thinkingStart: 0,  // when the first reasoning chunk arrived (ms)
   thinkingSeconds: 0, // how long the model reasoned before answering
+  requestStart: 0,   // when the running request started (ms; 0 when idle)
+  durationSeconds: 0, // total response time of the shown result
   errorMsg: "",      // last error, shown until the next attempt
   history: [],       // saved entries, newest first
   activeId: null,    // id of the history entry shown in the result

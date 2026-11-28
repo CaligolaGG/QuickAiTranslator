@@ -1,8 +1,9 @@
-// Result card: renders the (streaming) reply, the prompt that was sent, and the Copy button.
+// Result card: renders the (streaming) reply, response time, thinking panel, the prompt that was sent, and Copy.
 
 import { els, state } from "./state.js";
 import { cleanOutput, extractThinking } from "./prompt.js";
 import { renderMarkdown } from "./markdown.js";
+import { formatDuration } from "./utils.js";
 
 const PLACEHOLDER = `<span class="placeholder">The translation will appear here.</span>`;
 
@@ -27,7 +28,7 @@ function renderThinking(active) {
     const secs = state.thinkingStart ? Math.round((Date.now() - state.thinkingStart) / 1000) : 0;
     els.thinkLabel.textContent = secs ? `Thinking… ${secs}s` : "Thinking…";
   } else {
-    els.thinkLabel.textContent = state.thinkingSeconds ? `Thought for ${formatSeconds(state.thinkingSeconds)}` : "Model reasoning";
+    els.thinkLabel.textContent = state.thinkingSeconds ? `Thought for ${formatDuration(state.thinkingSeconds)}` : "Model reasoning";
   }
   if (els.thinkText.textContent !== thinking) {
     const atBottom = els.thinkText.scrollHeight - els.thinkText.scrollTop - els.thinkText.clientHeight < 24;
@@ -36,7 +37,32 @@ function renderThinking(active) {
   }
 }
 
-const formatSeconds = (s) => (s < 60 ? `${Math.round(s)}s` : `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`);
+// ---------- response time ----------
+// Live counter next to the "Result" title while a request runs (ticks even before the first chunk,
+// e.g. while the model loads), then the total time.
+let ticker = 0;
+
+export function startTimer() {
+  state.requestStart = Date.now();
+  state.durationSeconds = 0;
+  clearInterval(ticker);
+  ticker = setInterval(renderTime, 100);
+  renderTime();
+}
+
+export function stopTimer() {
+  clearInterval(ticker);
+  if (state.requestStart) state.durationSeconds = (Date.now() - state.requestStart) / 1000;
+  state.requestStart = 0;
+  renderTime();
+}
+
+export function renderTime() {
+  const running = state.requestStart > 0;
+  const secs = running ? (Date.now() - state.requestStart) / 1000 : state.durationSeconds;
+  els.outTime.textContent = secs ? `⏱ ${formatDuration(secs)}` : "";
+  els.outTime.classList.toggle("running", running);
+}
 
 // Re-renders at most once per frame while chunks are arriving.
 let frame = 0;
@@ -51,6 +77,8 @@ export function resetOutput() {
   state.rawThinking = "";
   state.thinkingStart = 0;
   state.thinkingSeconds = 0;
+  state.durationSeconds = 0;
+  renderTime();
   renderThinking(false);
   els.thinkBox.open = false;
   els.output.innerHTML = PLACEHOLDER;

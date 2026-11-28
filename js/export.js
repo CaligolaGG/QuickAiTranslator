@@ -4,7 +4,7 @@ import { jpegUrl } from "./images.js";
 import { renderMarkdown } from "./markdown.js";
 import { cleanOutput } from "./prompt.js";
 import { entryTitle, isManga } from "./entry.js";
-import { escapeHtml, downloadFile } from "./utils.js";
+import { escapeHtml, downloadFile, formatDuration } from "./utils.js";
 
 let exportCss = null;
 async function loadExportCss() {
@@ -27,6 +27,7 @@ export async function exportEntry(e) {
     `${e.src} → ${e.tgt}`,
     d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }),
     e.server ? `${e.server}: ${e.model}` : e.model,
+    e.durationSeconds && `took ${formatDuration(e.durationSeconds)}`,
     e.translationOnly && "translation only",
     e.advanced && "advanced explanation",
     isManga(e) && e.images.length && "manga translation",

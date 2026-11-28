@@ -5,7 +5,9 @@ import {
   initEditor, initServers, loadModels, currentModel, validate, showWarn, setRunning,
   readRequest, fillFromEntry, resetEditor, closeViewer,
 } from "./editor.js";
-import { initOutput, renderOutput, scheduleRender, showPrompt, resetOutput } from "./output.js";
+import {
+  initOutput, renderOutput, scheduleRender, showPrompt, resetOutput, startTimer, stopTimer, renderTime,
+} from "./output.js";
 import { initHistoryPanel, loadHistory, saveEntry, setActive } from "./history-panel.js";
 import { buildPrompt, cleanOutput, promptWithImageNote } from "./prompt.js";
 import { loadBackends } from "./backends/index.js";
@@ -29,6 +31,7 @@ async function translate() {
   showPrompt(promptWithImageNote(prompt, req.images.length));
   setActive(null);
   setRunning(true);
+  startTimer();
   renderOutput(true);
 
   let stopped = false;
@@ -52,6 +55,7 @@ async function translate() {
     else { failed = true; showWarn(`Error: ${escapeHtml(e.message || String(e))}`); }
   } finally {
     endThinking();
+    stopTimer();
     state.controller = null;
     setRunning(false);
     renderOutput(false);
@@ -68,7 +72,7 @@ async function translate() {
   if (answered) {
     await saveEntry({
       id: newEntryId(), ts: Date.now(), ...req, prompt, output: state.rawOutput, stopped,
-      thinking: state.rawThinking, thinkingSeconds: state.thinkingSeconds,
+      thinking: state.rawThinking, thinkingSeconds: state.thinkingSeconds, durationSeconds: state.durationSeconds,
     });
   }
 }
@@ -80,6 +84,8 @@ function openEntry(e) {
   state.rawOutput = e.output;
   state.rawThinking = e.thinking || "";
   state.thinkingSeconds = e.thinkingSeconds || 0;
+  state.durationSeconds = e.durationSeconds || 0; // older entries have no time
+  renderTime();
   renderOutput(false);
   showPrompt(promptWithImageNote(e.prompt, e.images.length));
   setActive(e.id);

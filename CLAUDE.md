@@ -44,7 +44,7 @@ Quick AI Translator: a minimal browser app that translates text or images using 
 
 ## Data
 
-- History: IndexedDB `quick-ai-translator` / store `history`, entries `{ id, ts, server, model, src, tgt, translationOnly, advanced, manga, text, images: [b64 jpeg], prompt, output, stopped, thinking, thinkingSeconds }`. Opening an entry from another server switches to it. Older entries have no `server`. Old entries may have `ltr: false` instead of `manga: true` (handled by `isManga()`).
+- History: IndexedDB `quick-ai-translator` / store `history`, entries `{ id, ts, server, model, src, tgt, translationOnly, advanced, manga, text, images: [b64 jpeg], prompt, output, stopped, thinking, thinkingSeconds, durationSeconds }` (durationSeconds = response time shown next to "Result"). Opening an entry from another server switches to it. Older entries have no `server`. Old entries may have `ltr: false` instead of `manga: true` (handled by `isManga()`).
 - Preferences: localStorage keys `server`, `model:<server name>` (legacy `model` is read for Ollama), `src`, `tgt`, `translationOnly`, `advanced`.
 - `docs/screenshot.png` (README image) is a 2× capture at 1280×820, light mode, taken with headless Edge driven over the DevTools protocol, so it shows a real result with history entries.
 

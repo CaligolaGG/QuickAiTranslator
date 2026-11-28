@@ -1,6 +1,7 @@
 // Helpers describing a saved history entry:
 // { id, ts, server, model, src, tgt, translationOnly, advanced, manga, text, images: [b64], prompt, output, stopped,
-//   thinking, thinkingSeconds }  (thinking: the model's reasoning, only for thinking models)
+//   thinking, thinkingSeconds, durationSeconds }  (thinking: the model's reasoning, only for thinking models;
+//   durationSeconds: total response time)
 
 import { plural } from "./utils.js";
 
