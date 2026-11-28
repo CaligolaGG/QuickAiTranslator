@@ -1,0 +1,186 @@
+// Input card: model and language pickers, text box, attached images, switches, warnings.
+
+import { els, state } from "./state.js";
+import { LANGS, DEFAULT_SRC, DEFAULT_TGT, OLLAMA_URL, findLang } from "./config.js";
+import { prefs } from "./storage.js";
+import { fetchModels } from "./ollama.js";
+import { toJpegBase64, jpegUrl } from "./images.js";
+import { escapeHtml, plural } from "./utils.js";
+
+export function initEditor() {
+  initLanguages();
+  initImageInput();
+
+  els.refresh.onclick = loadModels;
+  els.model.onchange = () => { prefs.set("model", els.model.value); validate(); };
+  els.text.addEventListener("input", validate);
+
+  // Advanced explanation is remembered; Manga-Translation always starts off.
+  els.adv.checked = prefs.get("advanced", "0") === "1";
+  els.adv.onchange = () => prefs.set("advanced", els.adv.checked ? "1" : "0");
+
+  els.viewer.onclick = closeViewer;
+}
+
+// ---------- languages ----------
+function initLanguages() {
+  const options = LANGS.map((l) => `<option>${l.name}</option>`).join("");
+  els.src.innerHTML = options;
+  els.tgt.innerHTML = options;
+  els.src.value = prefs.get("src", DEFAULT_SRC);
+  els.tgt.value = prefs.get("tgt", DEFAULT_TGT);
+
+  els.src.onchange = saveLangs;
+  els.tgt.onchange = saveLangs;
+  els.swap.onclick = () => {
+    [els.src.value, els.tgt.value] = [els.tgt.value, els.src.value];
+    saveLangs();
+  };
+}
+
+function saveLangs() {
+  prefs.set("src", els.src.value);
+  prefs.set("tgt", els.tgt.value);
+  validate();
+}
+
+// ---------- models ----------
+export async function loadModels() {
+  setStatus("", "Connecting to Ollama…");
+  state.errorMsg = "";
+  try {
+    state.models = await fetchModels();
+  } catch {
+    state.models = [];
+    els.model.innerHTML = `<option value="">—</option>`;
+    setStatus("err", "Ollama unreachable");
+    showWarn(`Can't reach Ollama at <code>${OLLAMA_URL}</code>. Make sure Ollama is running, then press ↻.`);
+    return;
+  }
+
+  els.model.innerHTML = state.models.length
+    ? state.models.map((m) => `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)}${m.vision ? "  · vision" : ""}</option>`).join("")
+    : `<option value="">No models installed</option>`;
+  const saved = prefs.get("model", "");
+  if (state.models.some((m) => m.name === saved)) els.model.value = saved;
+  setStatus("ok", `Ollama · ${plural(state.models.length, "model")}`);
+  validate();
+}
+
+export const currentModel = () => state.models.find((m) => m.name === els.model.value);
+
+function setStatus(kind, text) {
+  els.statusDot.className = "dot" + (kind ? " " + kind : "");
+  els.statusText.textContent = text;
+}
+
+// ---------- images ----------
+function initImageInput() {
+  els.pick.onclick = () => els.file.click();
+  els.file.onchange = () => { addFiles(els.file.files); els.file.value = ""; };
+
+  for (const ev of ["dragenter", "dragover"]) {
+    els.drop.addEventListener(ev, (e) => { e.preventDefault(); els.drop.classList.add("over"); });
+  }
+  for (const ev of ["dragleave", "drop"]) {
+    els.drop.addEventListener(ev, (e) => { e.preventDefault(); els.drop.classList.remove("over"); });
+  }
+  els.drop.addEventListener("drop", (e) => addFiles(e.dataTransfer.files));
+  // Don't let the browser open files dropped outside the drop zone.
+  window.addEventListener("dragover", (e) => e.preventDefault());
+  window.addEventListener("drop", (e) => e.preventDefault());
+
+  // Paste images from the clipboard anywhere on the page (text pastes behave normally).
+  document.addEventListener("paste", (e) => {
+    const files = [...(e.clipboardData?.items || [])]
+      .filter((it) => it.kind === "file" && it.type.startsWith("image/"))
+      .map((it) => it.getAsFile());
+    if (files.length) { e.preventDefault(); addFiles(files); }
+  });
+}
+
+function addFiles(files) {
+  for (const file of [...files].filter((f) => f.type.startsWith("image/"))) {
+    toJpegBase64(file)
+      .then((b64) => { state.images.push({ b64, url: jpegUrl(b64) }); renderThumbs(); })
+      .catch(() => showWarn(`Couldn't read image “${escapeHtml(file.name || "pasted image")}”.`));
+  }
+}
+
+export function renderThumbs() {
+  els.thumbs.innerHTML = "";
+  state.images.forEach((im, i) => {
+    const thumb = document.createElement("div");
+    thumb.className = "thumb";
+    thumb.innerHTML = `<img src="${im.url}" alt=""><button title="Remove" aria-label="Remove image">×</button>`;
+    thumb.querySelector("img").onclick = () => openViewer(im.url);
+    thumb.querySelector("button").onclick = () => { state.images.splice(i, 1); renderThumbs(); };
+    els.thumbs.appendChild(thumb);
+  });
+  validate();
+}
+
+function openViewer(url) {
+  els.viewer.querySelector("img").src = url;
+  els.viewer.classList.remove("hidden");
+}
+export function closeViewer() { els.viewer.classList.add("hidden"); }
+
+// ---------- validation & warnings ----------
+export function validate() {
+  const m = currentModel();
+  const imagesNeedVision = state.images.length && m && !m.vision;
+  let msg = "";
+  if (imagesNeedVision) msg = `“${escapeHtml(m.name)}” can't read images. Pick a model marked <b>· vision</b>.`;
+  else if (els.src.value === els.tgt.value) msg = "Source and target languages are the same.";
+  msg = msg || state.errorMsg;
+  if (msg !== els.warn.innerHTML) els.warn.innerHTML = msg;
+
+  const empty = !state.images.length && !els.text.value.trim();
+  els.go.disabled = !!state.controller || !m || empty || !!imagesNeedVision;
+}
+
+// Shows an error until the next attempt (validation messages take priority).
+export function showWarn(html) {
+  state.errorMsg = html;
+  validate();
+}
+
+export function setRunning(on) {
+  els.stop.classList.toggle("hidden", !on);
+  els.go.textContent = on ? "Translating…" : "Translate";
+  validate();
+}
+
+// ---------- read / fill the form ----------
+// Snapshot of the current request (later edits don't change what gets saved in history).
+export function readRequest() {
+  return {
+    model: els.model.value,
+    src: els.src.value,
+    tgt: els.tgt.value,
+    advanced: els.adv.checked,
+    manga: els.manga.checked,
+    text: els.text.value.trim(),
+    images: state.images.map((i) => i.b64),
+  };
+}
+
+export function fillFromEntry(e, manga) {
+  els.text.value = e.text || "";
+  state.images = e.images.map((b64) => ({ b64, url: jpegUrl(b64) }));
+  if (findLang(e.src)) els.src.value = e.src;
+  if (findLang(e.tgt)) els.tgt.value = e.tgt;
+  if (state.models.some((m) => m.name === e.model)) els.model.value = e.model;
+  els.adv.checked = !!e.advanced;
+  els.manga.checked = manga;
+  state.errorMsg = "";
+  renderThumbs();
+}
+
+export function resetEditor() {
+  els.text.value = "";
+  state.images = [];
+  renderThumbs();
+  els.text.focus();
+}

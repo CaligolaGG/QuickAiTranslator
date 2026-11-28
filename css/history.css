@@ -1,0 +1,30 @@
+/* History sidebar: toolbar and entry list. */
+
+.h-head { padding: 16px 14px 10px; border-bottom: 1px solid var(--border); }
+.h-head h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 10px; text-transform: uppercase; letter-spacing: .05em; }
+.h-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.h-tools label { display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--muted); }
+
+#history { list-style: none; margin: 0; padding: 6px; overflow-y: auto; flex: 1; }
+.h-empty { padding: 20px 10px; font-size: 13px; color: var(--muted); text-align: center; }
+
+.h-item {
+  display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid transparent; user-select: none;
+}
+.h-item:hover { background: var(--bg); }
+.h-item.active { background: var(--accent-soft); border-color: var(--accent); }
+.h-item.checked:not(.active) { background: var(--bg); }
+.h-item input { flex: none; }
+
+.h-body { flex: 1; min-width: 0; }
+.h-title { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.h-thumb { width: 36px; height: 36px; flex: none; border-radius: 6px; object-fit: cover; border: 1px solid var(--border); }
+
+.h-export {
+  flex: none; width: 26px; height: 26px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel);
+  color: var(--muted); cursor: pointer; font-size: 13px; padding: 0; visibility: hidden;
+}
+.h-item:hover .h-export, .h-item.active .h-export, .h-export:focus-visible { visibility: visible; }
+.h-export:hover { color: var(--accent); border-color: var(--accent); }

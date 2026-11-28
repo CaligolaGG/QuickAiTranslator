@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quick AI Translator</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="css/history.css">
+<link rel="stylesheet" href="css/translator.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside>
+    <div class="h-head">
+      <h2>History</h2>
+      <div class="h-tools">
+        <label><input type="checkbox" id="selAll"> Select all</label>
+        <button class="danger-btn" id="delSel" disabled>Delete</button>
+      </div>
+    </div>
+    <ul id="history" title="Click to open · Ctrl+click to select · Shift+click to select a range"></ul>
+  </aside>
+
+  <main>
+    <header>
+      <h1>Quick AI Translator</h1>
+      <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Connecting to Ollama…</span></div>
+    </header>
+
+    <section class="card">
+      <div class="model-row">
+        <div>
+          <label class="small" for="model">Model</label>
+          <select id="model"></select>
+        </div>
+        <button class="icon-btn" id="refresh" title="Reload model list" aria-label="Reload model list">↻</button>
+      </div>
+
+      <div class="lang-row">
+        <div>
+          <label class="small" for="src">From</label>
+          <select id="src"></select>
+        </div>
+        <button class="icon-btn" id="swap" title="Swap languages" aria-label="Swap languages">⇄</button>
+        <div>
+          <label class="small" for="tgt">To</label>
+          <select id="tgt"></select>
+        </div>
+      </div>
+
+      <div class="drop" id="drop">
+        <textarea id="text" placeholder="Type or paste text… or drop / paste (Ctrl+V) images here"></textarea>
+        <div class="thumbs" id="thumbs"></div>
+        <div class="drop-hint">
+          <span>Images: drag &amp; drop, paste, or</span>
+          <button class="link-btn" id="pick">Choose files</button>
+          <input type="file" id="file" accept="image/*" multiple class="hidden">
+        </div>
+      </div>
+
+      <div class="warn" id="warn"></div>
+
+      <div class="actions">
+        <button class="primary" id="go">Translate</button>
+        <button class="secondary hidden" id="stop">Stop</button>
+        <button class="secondary" id="clear">New</button>
+        <div class="switches">
+          <label class="switch" title="Images are manga pages: read panels and speech bubbles right to left">
+            <input type="checkbox" id="manga"><span class="track"></span> Manga-Translation
+          </label>
+          <label class="switch" title="Break the text down section by section in the notes">
+            <input type="checkbox" id="adv"><span class="track"></span> Advanced explanation
+          </label>
+        </div>
+        <span class="hint">Ctrl + Enter</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="out-head">
+        <h2>Result</h2>
+        <div class="out-tools">
+          <button class="link-btn hidden" id="export" title="Download this entry as an HTML file">Export</button>
+          <button class="link-btn" id="copy">Copy</button>
+        </div>
+      </div>
+      <div id="output"><span class="placeholder">The translation will appear here.</span></div>
+      <details>
+        <summary>Prompt sent</summary>
+        <pre id="promptView">—</pre>
+      </details>
+    </section>
+  </main>
+</div>
+
+<div id="viewer" class="hidden"><img alt=""></div>
+
+<script>
+  // Browsers don't run the app's modules from a file opened directly; explain how to start it instead.
+  if (location.protocol === "file:") {
+    document.getElementById("warn").innerHTML =
+      "Open the app with <code>start.cmd</code> — it serves this page on <code>http://localhost:8765</code>.";
+    document.getElementById("statusText").textContent = "Not started";
+  }
+</script>
+</body>
+</html>

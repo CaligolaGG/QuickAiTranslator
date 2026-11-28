@@ -1,0 +1,35 @@
+/* Page layout: history sidebar on the left, main column centered on the window. */
+
+/* Sidebar and content scale with the window so the content can stay centered on the whole window. */
+:root {
+  --side: clamp(300px, 24vw, 380px);
+  --main: clamp(620px, calc(100vw - 2 * var(--side)), 780px);
+}
+
+.layout { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); min-height: 100vh; }
+
+aside {
+  position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column;
+  background: var(--panel); border-right: 1px solid var(--border);
+}
+
+main { width: min(var(--main), 100%); margin: 0 auto; padding: 28px 20px 48px; }
+@media (min-width: 901px) {
+  /* Center on the window, not on the space beside the sidebar; on small windows stay as close as possible. */
+  main { margin-left: max(0px, calc((100vw - var(--main)) / 2 - var(--side))); margin-right: 0; }
+}
+
+/* Narrow windows: one column, history below the translator. */
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  aside { position: static; height: auto; max-height: 45vh; order: 2; border-right: 0; border-top: 1px solid var(--border); }
+  main { padding: 20px 16px 28px; }
+}
+
+/* ---------- header ---------- */
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+h1 { font-size: 20px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+.status { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.dot.ok { background: var(--ok); }
+.dot.err { background: var(--danger); }

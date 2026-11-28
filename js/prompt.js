@@ -1,0 +1,87 @@
+// Builds the prompt sent to the model and tidies up its reply.
+
+import { lang } from "./config.js";
+import { plural } from "./utils.js";
+
+export const NOTES_LABEL = "Extra explanations and notes";
+
+const MANGA_RULES = [
+  "Reading order rules:",
+  "1. Panels are read from the TOP of the page to the BOTTOM; panels side by side in the same row are read from right to left. The top panel always comes before the bottom panel.",
+  "2. Inside each panel, the speech bubble that is further to the RIGHT is read FIRST, then the ones to its left.",
+  "3. Vertical text columns are read top to bottom, starting from the rightmost column.",
+];
+
+export function buildPrompt({ srcName, tgtName, text, imageCount: n, advanced, manga = false }) {
+  const src = lang(srcName);
+  const tgt = lang(tgtName);
+  const romOrig = !src.latin;  // romanize the original text
+  const romTrans = !tgt.latin; // romanize the translation
+  const both = romOrig && romTrans;
+
+  let subject;
+  if (n && text) subject = `the image${n > 1 ? "s" : ""} and the text`;
+  else if (n) subject = n > 1 ? "the images" : "the image";
+  else subject = "the text";
+
+  // Reply fields, in output order.
+  const fields = [["Transcripted text", `[original ${src.name} text]`]];
+  if (romOrig) fields.push([both ? "Romanization (original)" : "Romanization", `[romanization of the original ${src.name} text]`]);
+  fields.push(["Translation", `[translation of the text given, written in ${tgt.name}${tgt.latin ? "" : " script"}]`]);
+  if (romTrans) fields.push([both ? "Romanization (translation)" : "Romanization", `[romanization of the ${tgt.name} translation]`]);
+
+  const asked = ["the original text"];
+  if (romOrig) asked.push("the romanization of the original text");
+  asked.push("the translation");
+  if (romTrans) asked.push("the romanization of the translation");
+
+  const lines = [
+    `using ${subject} i shared with you`,
+    `give me ${asked.slice(0, -1).join(", ")} and ${asked[asked.length - 1]}`,
+    `The original text is in ${src.name}; translate it into ${tgt.name}. The **Translation** field must contain only the ${tgt.name} translation.`,
+  ];
+  if (romOrig) lines.push(`Romanize the ${src.name} original text using ${src.rom}.`);
+  if (romTrans) lines.push(`Romanize the ${tgt.name} translation using ${tgt.rom}.`);
+
+  if (n && manga) {
+    lines.push("", `${n > 1 ? "These images are manga pages, so they are" : "This image is a manga page, so it is"} read from right to left.`, ...MANGA_RULES);
+    if (n > 1) lines.push("4. Keep the images in the order they were shared (all of image 1 before image 2).");
+    lines.push(`In the **Transcripted text** field start every line with its location tag, e.g. "1. [${n > 1 ? "image 1, " : ""}top panel, right bubble] ...", `
+      + "and order the lines by these rules. Use the same numbering in every field.");
+  }
+
+  lines.push("", "reply in the following format:", "");
+  fields.forEach(([key, placeholder]) => lines.push(`**${key}**: ${placeholder}`));
+  lines.push("", `**${NOTES_LABEL}:**`);
+
+  if (advanced) {
+    lines.push("[in-depth analysis, see below]", "", `In the "${NOTES_LABEL}" section give an in-depth analysis:`);
+    lines.push("- break the text down section by section (phrase by phrase); for each section quote it in the original language"
+      + (romOrig ? " with its romanization" : "") + ", then give the matching part of the translation"
+      + (romTrans ? " with its romanization" : "") + ", and its literal meaning;");
+    lines.push("- explain each section in detail: grammar, particles and conjugations, word choice, nuance and register;");
+    for (const l of [src, tgt]) {
+      if (l.latin) continue;
+      lines.push(`- after the breakdown, add a sub-section titled "**${l.charsLabel || "Script notes"}**" for the ${l.name} text with `
+        + `${l.chars || "notes on the script (letters, spelling and pronunciation) where helpful"}. Do not skip this sub-section.`);
+    }
+  } else {
+    lines.push("[extra explanations and notes]");
+  }
+
+  if (text) lines.push("", "Text:", '"""', text, '"""');
+  return lines.join("\n");
+}
+
+// Prompt as shown in the "Prompt sent" panel (images are not text, so just note how many).
+export const promptWithImageNote = (prompt, n) => prompt + (n ? `\n\n[+ ${plural(n, "image")}]` : "");
+
+// Removes <think> blocks and normalizes the notes heading: bold, with an empty line before it.
+export function cleanOutput(s) {
+  return s
+    .replace(/<think>[\s\S]*?(<\/think>|$)/g, "")
+    .replace(/^[ \t#>*_]*extra explanations(?:[ \t]+and[ \t]+notes)?(?=[ \t*_]*(?::|$))[ \t*_]*:?[ \t*_]*(.*)$/gim,
+      (_, rest) => `\n**${NOTES_LABEL}:**` + (rest.trim() ? `\n${rest.trim()}` : ""))
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
