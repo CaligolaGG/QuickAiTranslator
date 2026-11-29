@@ -6,7 +6,7 @@ import {
   readRequest, readPdfOptions, fillFromEntry, resetEditor, closeViewer,
 } from "./editor.js";
 import {
-  initOutput, renderOutput, scheduleRender, showPrompt, resetOutput, startTimer, stopTimer, renderTime, renderBook,
+  initOutput, renderOutput, scheduleRender, showPrompt, resetOutput, startTimer, stopTimer, renderTime, renderBook, showStatus,
 } from "./output.js";
 import { initHistoryPanel, loadHistory, saveEntry, setActive } from "./history-panel.js";
 import { buildPrompt, cleanOutput, promptWithImageNote } from "./prompt.js";
@@ -15,6 +15,13 @@ import { isManga, newEntryId } from "./entry.js";
 import { escapeHtml, plural } from "./utils.js";
 import { translateBook } from "./pdf/book.js";
 import { printBook } from "./pdf/print.js";
+import { getModelSettings } from "./model-settings.js";
+
+// Loads the model with the Model settings first where the server supports it (LM Studio).
+async function prepareModel(model, settings, onStatus) {
+  if (!state.backend.prepare) return;
+  await state.backend.prepare(model, settings, { signal: state.controller.signal, onStatus });
+}
 
 async function translate() {
   state.errorMsg = "";
@@ -44,8 +51,11 @@ async function translate() {
   const endThinking = () => {
     if (state.thinkingStart && !state.thinkingSeconds) state.thinkingSeconds = (Date.now() - state.thinkingStart) / 1000;
   };
+  const settings = getModelSettings();
   try {
-    ({ finishReason } = await state.backend.streamChat({ model, prompt, images: req.images }, {
+    await prepareModel(model, settings, (text) => showStatus(text));
+    renderOutput(true);
+    ({ finishReason } = await state.backend.streamChat({ model, prompt, images: req.images, settings }, {
       signal: state.controller.signal,
       onThinking: (chunk) => {
         if (!state.thinkingStart) state.thinkingStart = Date.now();
@@ -100,9 +110,12 @@ async function translatePdf() {
 
   let book = partial;
   let stopped = false;
+  const settings = getModelSettings();
   try {
+    await prepareModel(model, settings, (text) => renderBook(partial, { status: text, compact }));
     book = await translateBook({
-      pdf, from, to, backend: state.backend, model, srcName: req.src, tgtName: req.tgt, extraPrompt: req.extraPrompt,
+      pdf, from, to, backend: state.backend, model, settings,
+      srcName: req.src, tgtName: req.tgt, extraPrompt: req.extraPrompt,
       signal: state.controller.signal,
       onProgress: ({ n, done, total, step }) => {
         status = `${step} ${n} · ${done + 1} of ${total}…`;
@@ -115,7 +128,7 @@ async function translatePdf() {
     });
     stopped = state.controller.signal.aborted;
   } catch (e) {
-    showWarn(`Error: ${escapeHtml(e.message || String(e))}`);
+    if (e.name !== "AbortError") showWarn(`Error: ${escapeHtml(e.message || String(e))}`);
   } finally {
     stopped ||= state.controller.signal.aborted;
     stopTimer();

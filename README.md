@@ -20,7 +20,8 @@ No installs and no build step: just HTML, CSS and plain JavaScript, served by a 
 - **History** sidebar with every translation (images, text and answer), saved in the browser. Click to reopen, select with checkboxes / Ctrl+click / Shift+click, delete one, many or all.
 - **Export** any history entry as a self-contained HTML file (images included; printable to PDF).
 - Streams the answer as it's generated, with Stop, Copy and a "Prompt sent" view. Light and dark mode follow the system.
-- **Thinking models**: their reasoning streams live into a collapsible "Thinking…" panel (saved with the entry). Models that can skip reasoning (e.g. `qwen3`) are asked to.
+- **Model settings** (⚙ next to the model): context length, GPU layers, CPU threads, batch sizes, flash attention, KV cache placement, keep-loaded time, temperature and a **Disable thinking** switch, saved per server, with defaults for an 8 GB GPU + 64 GB RAM running big MoE models (see below).
+- **Thinking models**: thinking is turned off wherever the server allows it (on by default). If a model still reasons, it streams live into a collapsible "Thinking…" panel (saved with the entry).
 
 ## Requirements
 
@@ -33,6 +34,27 @@ No installs and no build step: just HTML, CSS and plain JavaScript, served by a 
 ```powershell
 ollama pull qwen2.5vl:7b
 ```
+
+## Model settings (⚙)
+
+Click **⚙** next to the model picker. Settings are saved per server; *Reset to defaults* restores them. Empty fields mean "let the server decide".
+
+| | Ollama (sent with every request) | LM Studio (applied by (re)loading the model) |
+|---|---|---|
+| Disable thinking | `think: false` | native chat API with `reasoning: "off"` |
+| Context length | 8192 | 8192 |
+| GPU / CPU | GPU layers: auto · CPU threads: auto | flash attention: on · KV cache in GPU memory: on |
+| Batches | batch size: auto (512) | evaluation 2048 · physical 512 |
+| Other | keep loaded for 30m · temperature | max concurrent predictions 1 · experts per token: model default · temperature |
+
+With **Load models with these settings** on (default), the app checks how LM Studio has the model loaded before translating and reloads it if the settings differ (a big model takes ~20 s; the result area says so).
+
+**Settings that can't be set from another app** (tested against the real APIs):
+
+- **LM Studio**: *GPU Offload*, *Number of layers for which to force MoE weights onto CPU*, *CPU Thread Pool Size*, *K/V cache quantization*, *Keep Model in Memory*, *mmap* exist only in LM Studio's load dialog (its load API rejects them). For a big MoE model on 8 GB of VRAM set, once, in the model's settings: GPU Offload **max**, force MoE weights onto CPU **max**, CPU threads = your physical cores, then tick **Remember settings**. Those two MoE lines are LM Studio's version of llama.cpp's `-ot ".ffn_.*_exps.=CPU"`: the experts go to system RAM, while attention, the KV cache and the **vision encoder** stay in VRAM. The ⚙ panel lists the recommended values too.
+- **Ollama**: flash attention and KV cache type are server-wide (`setx OLLAMA_FLASH_ATTENTION 1`, `setx OLLAMA_KV_CACHE_TYPE q8_0`, then restart Ollama), and Ollama has no way to keep only the MoE experts in RAM (it splits whole layers). For 30B+ MoE models on 8 GB, LM Studio is the better choice.
+
+**Thinking**: on LM Studio, the OpenAI-style `enable_thinking: false` works for Gemma 4 but is ignored by Qwen3.5 (it reasoned for 70 s+ and never answered), while LM Studio's native chat with `reasoning: "off"` made Qwen3.5 answer in about a second. The app therefore uses the native API on LM Studio and sends `enable_thinking: false` only to other OpenAI-compatible servers. On Ollama, hybrid models obey `think: false`; "thinking-only" models (e.g. Qwen3-VL *Thinking*) can't be stopped.
 
 ## Translating PDFs
 
@@ -47,6 +69,8 @@ PDFs are translated in **book mode**: one page at a time, translation only (no r
 - **Images** inside a page are kept as they are. With a vision model, the text inside each image is transcribed and translated, and the translated PDF gets an **Image notes** page right after that page.
 - **Scanned pages** (no text layer) are read by a vision model from an image of the page. Pages that are mostly a picture are kept as images instead.
 - A text-only model still translates the text; scanned pages and image notes are skipped (the app tells you).
+
+**Font & layout of the translated PDF** (in the PDF panel, and in the result card after translating): font (serif, book serif, sans-serif, humanist, monospace or any installed font by name), size, weight, line spacing, alignment, first-line indent, paragraph spacing, page size (printer default, A4, A5, B5, Letter), margins, and whether the original page numbers are shown. A sample line previews the font. The settings are remembered and also apply to **Save as PDF** from History and to the HTML export, so you can change them and print the same translation again.
 
 The translated PDF has a title page, then one page per source page. It's produced through the browser's print dialog, so every script prints with your system fonts. Every PDF translation is saved in History as one entry: reopen it to read it, **Save as PDF** again, or **Export** it as HTML. The original PDF isn't stored.
 
@@ -82,7 +106,8 @@ Shortcuts: **Ctrl+Enter** translates, **Esc** closes the image viewer.
 The page talks directly to the selected server:
 
 - **Ollama**: `GET /api/tags` lists the models, `POST /api/chat` streams the reply (images as base64 JPEG). Thinking models get an 8k-token context so their reasoning doesn't crowd out the answer.
-- **LM Studio / OpenAI-compatible**: `GET /api/v0/models` (LM Studio, tells vision models apart) or `GET /v1/models`, then `POST /v1/chat/completions` streams the reply (images as `image_url` data URLs).
+- **LM Studio**: its native REST API: `GET /api/v1/models` (vision, reasoning options, loaded instances), `POST /api/v1/models/load` / `unload` (model settings), `POST /api/v1/chat` streams the reply (images as data URLs, `reasoning: "off"`).
+- **Other OpenAI-compatible servers** (and older LM Studio): `GET /v1/models`, `POST /v1/chat/completions` (images as `image_url` data URLs, `enable_thinking: false`).
 
 The prompt is built from the selected languages and switches (open **Prompt sent** under the result to see it).
 
@@ -100,12 +125,13 @@ vendor/pdfjs/         pdf.js 6.5.438 (Mozilla, Apache-2.0): library, worker, CJK
 js/
   app.js              entry point: translate, open entry, shortcuts
   editor.js           server/model/language pickers, images, switches, warnings
+  model-settings.js   ⚙ Model settings panel (per server, defaults for 8 GB VRAM + 64 GB RAM)
   output.js           result rendering, thinking panel, copy
   history-panel.js    history list, selection, delete, export button
   prompt.js           prompt building and reply clean-up
   backends/           index.js (reads config.json), ollama.js, openai.js, stream.js
   pdf/                reader.js (pdf.js), book.js (page-by-page translation), prompts.js,
-                      panel.js (PDF options), print.js (translated PDF / HTML)
+                      panel.js (PDF options), print.js (translated PDF / HTML), style.js (font & layout)
   storage.js          localStorage prefs + IndexedDB history
   export.js           HTML export
   markdown.js         minimal Markdown renderer

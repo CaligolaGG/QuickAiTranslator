@@ -4,6 +4,19 @@ import { readLines, errorText } from "./stream.js";
 
 const THINKING_CONTEXT = 8192; // tokens
 
+// Ollama `options` from the Model settings (empty fields = Ollama's automatic choice).
+function requestOptions(model, settings, numCtx) {
+  const options = {};
+  // Thinking models can reason for thousands of tokens before answering and overflow Ollama's default
+  // context (often 4096 tokens), ending with no answer, so they always get at least 8k.
+  const ctx = Math.max(settings.num_ctx || 0, numCtx || 0, model.thinking ? THINKING_CONTEXT : 0);
+  if (ctx) options.num_ctx = ctx;
+  for (const key of ["num_gpu", "num_thread", "num_batch", "temperature"]) {
+    if (settings[key] !== null && settings[key] !== undefined && settings[key] !== "") options[key] = settings[key];
+  }
+  return options;
+}
+
 export function ollamaBackend(name, url) {
   return {
     name,
@@ -24,19 +37,15 @@ export function ollamaBackend(name, url) {
     },
 
     // Streams the reply: onText for the answer, onThinking for the model's reasoning.
-    // numCtx optionally sets the context size in tokens (PDF pages ask for 8k).
-    async streamChat({ model, prompt, images, numCtx }, { signal, onText, onThinking }) {
+    // `settings` come from the Model settings panel; numCtx is a minimum context (PDF pages ask for 8k).
+    async streamChat({ model, prompt, images, numCtx, settings = {} }, { signal, onText, onThinking }) {
       const message = { role: "user", content: prompt };
       if (images.length) message.images = images; // base64 without the data: prefix
-      const body = { model: model.name, messages: [message], stream: true };
-      // Thinking models can reason for thousands of tokens before answering and overflow Ollama's default
-      // context (often 4096 tokens), ending with no answer. Give them more room, but not so much that an
-      // 8B model stops fitting in 8 GB of VRAM (16k made it spill to the CPU and run ~3x slower).
-      const ctx = numCtx || (model.thinking ? THINKING_CONTEXT : 0);
-      if (ctx) body.options = { num_ctx: ctx };
+      const body = { model: model.name, messages: [message], stream: true, options: requestOptions(model, settings, numCtx) };
+      if (settings.keep_alive) body.keep_alive = /^-?\d+$/.test(settings.keep_alive) ? Number(settings.keep_alive) : settings.keep_alive;
       // Hybrid models (e.g. qwen3) skip reasoning with this; "thinking-only" models (e.g. qwen3-vl-thinking)
       // ignore it and still reason, which is streamed into the Thinking panel.
-      if (model.thinking) body.think = false;
+      if (model.thinking && settings.disableThinking !== false) body.think = false;
 
       const res = await fetch(`${url}/api/chat`, {
         method: "POST",

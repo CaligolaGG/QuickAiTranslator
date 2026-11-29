@@ -6,6 +6,7 @@ import { renderMarkdown } from "./markdown.js";
 import { formatDuration, escapeHtml } from "./utils.js";
 import { jpegUrl } from "./images.js";
 import { bookToText } from "./pdf/print.js";
+import { renderBookStyle } from "./pdf/style.js";
 
 const PLACEHOLDER = `<span class="placeholder">The translation will appear here.</span>`;
 
@@ -54,7 +55,11 @@ export function renderBook(book, { status = "", compact = false } = {}) {
     body = book.pages.map(renderBookPage).join("");
   }
   els.output.innerHTML = head + body || `<span class="placeholder">No pages translated.</span>`;
-  els.savePdf.classList.toggle("hidden", !book.pages.length || !!state.controller);
+  const done = book.pages.length && !state.controller;
+  els.savePdf.classList.toggle("hidden", !done);
+  // Font & layout can be changed here too, then "Save as PDF" again.
+  if (done && els.bookStyle.classList.contains("hidden")) renderBookStyle(els.bookStyle);
+  els.bookStyle.classList.toggle("hidden", !done);
 }
 
 function renderBookPage(p) {
@@ -98,6 +103,11 @@ export function renderTime() {
   els.outTime.classList.toggle("running", running);
 }
 
+// Status line shown before the reply starts (e.g. while LM Studio loads the model).
+export function showStatus(text) {
+  els.output.innerHTML = `<div class="book-status">${escapeHtml(text)}</div>`;
+}
+
 // Re-renders at most once per frame while chunks are arriving.
 let frame = 0;
 export function scheduleRender() {
@@ -109,6 +119,7 @@ export function showPrompt(text) { els.promptView.textContent = text; }
 export function resetOutput() {
   state.book = null;
   els.savePdf.classList.add("hidden");
+  els.bookStyle.classList.add("hidden");
   state.rawOutput = "";
   state.rawThinking = "";
   state.thinkingStart = 0;

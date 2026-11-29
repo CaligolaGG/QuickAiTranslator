@@ -40,7 +40,10 @@
           <select id="model"></select>
         </div>
         <button class="icon-btn" id="refresh" title="Reload model list" aria-label="Reload model list">↻</button>
+        <button class="icon-btn" id="settingsBtn" title="Model settings (context, GPU, threads, thinking…)" aria-label="Model settings">⚙</button>
       </div>
+
+      <div class="settings-panel hidden" id="settingsPanel"></div>
 
       <div class="lang-row">
         <div>
@@ -84,6 +87,7 @@
               <label><input type="radio" name="pdfOut" value="pdf"> Translated PDF</label>
             </fieldset>
           </div>
+          <div id="pdfStyle"></div>
         </div>
 
         <div class="drop-hint">
@@ -131,6 +135,7 @@
           <button class="link-btn" id="copy">Copy</button>
         </div>
       </div>
+      <div class="hidden" id="bookStyle"></div>
       <details class="thinking hidden" id="thinkBox">
         <summary><span id="thinkLabel">Thinking…</span></summary>
         <pre id="thinkText"></pre>

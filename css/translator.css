@@ -7,6 +7,30 @@
 .model-row { display: flex; gap: 8px; align-items: end; margin-bottom: 14px; }
 .model-row > div { flex: 1; min-width: 0; }
 .model-row > .server-col { flex: 0 0 150px; }
+.icon-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+/* ---------- model settings panel ---------- */
+.settings-panel { margin: -2px 0 14px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.ms-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+.ms-head h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.ms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px 16px; }
+.ms-field { display: grid; gap: 4px; align-content: start; font-size: 13px; }
+.ms-label { font-size: 12px; font-weight: 500; color: var(--text); }
+.ms-hint { font-size: 11px; color: var(--muted); line-height: 1.4; }
+.ms-field input[type=number], .ms-field input[type=text] {
+  width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); font: inherit; color: inherit;
+}
+.ms-field input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+.ms-bool { grid-template-columns: auto 1fr; gap: 10px; align-items: start; cursor: pointer; }
+.ms-bool .switch { margin-top: 1px; }
+.ms-guide { margin-top: 14px; font-size: 12px; color: var(--text); }
+.ms-guide summary { color: var(--accent); font-weight: 500; }
+.ms-guide p { margin: 8px 0; }
+.ms-guide ul { margin: 6px 0; padding-left: 18px; }
+.ms-guide li { margin: 2px 0; }
+.ms-guide pre { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; margin: 6px 0; white-space: pre-wrap; color: var(--text); }
+.ms-guide code { background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; }
+
 .lang-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: end; }
 
 /* ---------- text & image drop zone ---------- */
@@ -62,6 +86,23 @@ details.extra { margin-top: 10px; font-size: 13px; color: var(--text); }
 }
 .extra textarea {
   margin-top: 6px; min-height: 56px; border: 1px solid var(--border); background: var(--panel); padding: 8px 10px; font-size: 13px;
+}
+
+/* ---------- font & layout of the translated PDF ---------- */
+#bookStyle { margin-bottom: 12px; }
+details.book-style { font-size: 13px; }
+.book-style summary { color: var(--accent); font-size: 12px; font-weight: 500; user-select: none; }
+.bs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 14px; margin-top: 10px; }
+.bs-field { display: grid; gap: 4px; align-content: start; font-size: 12px; color: var(--muted); }
+.bs-field select, .bs-field input[type=number], .bs-field input[type=text] {
+  padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); font: inherit; font-size: 13px; color: var(--text);
+}
+.bs-field input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+.bs-bool { display: flex; align-items: center; gap: 6px; align-self: end; padding-bottom: 6px; cursor: pointer; color: var(--text); }
+.bs-foot { display: flex; align-items: flex-end; gap: 14px; margin-top: 12px; }
+.bs-sample {
+  flex: 1; margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+  background: #fff; color: #1c2126; /* the PDF is always printed light */
 }
 
 /* ---------- warnings & actions ---------- */

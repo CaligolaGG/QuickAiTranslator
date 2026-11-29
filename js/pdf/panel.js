@@ -3,6 +3,7 @@
 import { els, state } from "../state.js";
 import { openPdf, closePdf } from "./reader.js";
 import { escapeHtml, plural } from "../utils.js";
+import { renderBookStyle } from "./style.js";
 
 let onChange = () => {};
 
@@ -15,6 +16,7 @@ export function initPdfPanel(handlers) {
   for (const input of [els.pdfFrom, els.pdfTo]) {
     input.addEventListener("input", () => { radio("pdfPages", "range").checked = true; onChange(); });
   }
+  renderBookStyle(els.pdfStyle);
 }
 
 // Opens a PDF file; resolves with an error message ("" when it worked).

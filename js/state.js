@@ -5,13 +5,14 @@ const $ = (id) => document.getElementById(id);
 export const els = {
   // status & editor
   statusDot: $("statusDot"), statusText: $("statusText"),
-  server: $("server"), model: $("model"), refresh: $("refresh"), src: $("src"), tgt: $("tgt"), swap: $("swap"),
+  server: $("server"), model: $("model"), refresh: $("refresh"),
+  settingsBtn: $("settingsBtn"), settingsPanel: $("settingsPanel"), src: $("src"), tgt: $("tgt"), swap: $("swap"),
   text: $("text"), drop: $("drop"), thumbs: $("thumbs"), pick: $("pick"), file: $("file"), warn: $("warn"),
   go: $("go"), stop: $("stop"), clear: $("clear"), manga: $("manga"), tonly: $("tonly"), adv: $("adv"),
   viewer: $("viewer"), extraBox: $("extraBox"), extra: $("extra"), extraBadge: $("extraBadge"),
   // PDF panel
   pdfPanel: $("pdfPanel"), pdfName: $("pdfName"), pdfInfo: $("pdfInfo"), pdfRemove: $("pdfRemove"),
-  pdfFrom: $("pdfFrom"), pdfTo: $("pdfTo"), savePdf: $("savePdf"),
+  pdfFrom: $("pdfFrom"), pdfTo: $("pdfTo"), savePdf: $("savePdf"), pdfStyle: $("pdfStyle"), bookStyle: $("bookStyle"),
   // result
   output: $("output"), promptView: $("promptView"), copy: $("copy"), export: $("export"),
   outTime: $("outTime"), thinkBox: $("thinkBox"), thinkLabel: $("thinkLabel"), thinkText: $("thinkText"),

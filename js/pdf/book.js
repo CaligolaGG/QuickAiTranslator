@@ -10,7 +10,7 @@ const ILLUSTRATION_CHARS = 120;  // a "scanned" page with less text than this is
 const MAX_FAILURES = 3;          // consecutive page errors before giving up (e.g. the server stopped)
 
 // onProgress({ n, done, total, step }) is called before each step; onPage(page) after each page.
-export async function translateBook({ pdf, from, to, backend, model, srcName, tgtName, extraPrompt = "", signal, onProgress, onPage }) {
+export async function translateBook({ pdf, from, to, backend, model, settings = {}, srcName, tgtName, extraPrompt = "", signal, onProgress, onPage }) {
   const book = { pdfName: pdf.name, pageCount: pdf.pageCount, range: [from, to], pages: [], samplePrompt: "" };
   const seenImages = new Set(); // the same image on many pages (logos, ornaments) is kept once
   const total = to - from + 1;
@@ -21,7 +21,7 @@ export async function translateBook({ pdf, from, to, backend, model, srcName, tg
     const prompt = appendExtraPrompt(basePrompt, extraPrompt);
     if (!book.samplePrompt) book.samplePrompt = prompt;
     let reply = "";
-    await backend.streamChat({ model, prompt, images, numCtx: BOOK_CONTEXT }, {
+    await backend.streamChat({ model, prompt, images, numCtx: BOOK_CONTEXT, settings }, {
       signal,
       onText: (chunk) => { reply += chunk; },
       onThinking: () => {},

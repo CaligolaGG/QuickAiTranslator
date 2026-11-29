@@ -8,6 +8,7 @@
 import { jpegUrl } from "../images.js";
 import { renderMarkdown } from "../markdown.js";
 import { escapeHtml, downloadFile } from "../utils.js";
+import { bookStyleCss } from "./style.js";
 
 let bookCss = null;
 async function loadBookCss() {
@@ -71,6 +72,8 @@ export async function buildBookHtml(book) {
 <title>${escapeHtml(baseName(book))} (${escapeHtml(book.tgt)})</title>
 <style>
 ${css}
+/* Font & layout chosen in the app */
+${bookStyleCss()}
 </style>
 </head>
 <body>

@@ -6,10 +6,12 @@ import { prefs } from "./storage.js";
 import { toJpegBase64, jpegUrl } from "./images.js";
 import { escapeHtml, plural } from "./utils.js";
 import { initPdfPanel, loadPdfFile, setPdf, pdfProblem } from "./pdf/panel.js";
+import { initModelSettings, renderModelSettings } from "./model-settings.js";
 
 export function initEditor() {
   initLanguages();
   initImageInput();
+  initModelSettings();
   initPdfPanel({ onChange: () => { syncSwitches(); validate(); } });
 
   els.refresh.onclick = () => loadModels();
@@ -110,9 +112,11 @@ export async function loadModels(preferredModel) {
     els.model.innerHTML = `<option value="">—</option>`;
     setStatus("err", `${backend.name} unreachable`);
     showWarn(backend.unreachableHint);
+    renderModelSettings();
     return;
   }
   if (state.backend !== backend) return;
+  renderModelSettings(); // the server type (LM Studio or not) is known now
 
   state.models = models;
   els.model.innerHTML = models.length
