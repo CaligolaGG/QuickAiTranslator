@@ -25,9 +25,12 @@ export function buildPrompt({ srcName, tgtName, text, imageCount: n, advanced, m
 function buildBasePrompt({ srcName, tgtName, text, imageCount: n, advanced, manga, translationOnly }) {
   const src = lang(srcName);
   const tgt = lang(tgtName);
-  const romOrig = !src.latin;  // romanize the original text
-  const romTrans = !tgt.latin; // romanize the translation
+  // Translation only: never romanize, and skip the transcription for typed text (it would just repeat the
+  // input); with images the transcription stays, since it shows what the model read.
+  const romOrig = !src.latin && !translationOnly;  // romanize the original text
+  const romTrans = !tgt.latin && !translationOnly; // romanize the translation
   const both = romOrig && romTrans;
+  const transcribe = !(translationOnly && !n);
 
   let subject;
   if (n && text) subject = `the image${n > 1 ? "s" : ""} and the text`;
@@ -35,19 +38,20 @@ function buildBasePrompt({ srcName, tgtName, text, imageCount: n, advanced, mang
   else subject = "the text";
 
   // Reply fields, in output order.
-  const fields = [["Transcripted text", `[original ${src.name} text]`]];
+  const fields = [];
+  if (transcribe) fields.push(["Transcripted text", `[original ${src.name} text]`]);
   if (romOrig) fields.push([both ? "Romanization (original)" : "Romanization", `[romanization of the original ${src.name} text]`]);
   fields.push(["Translation", `[translation of the text given, written in ${tgt.name}${tgt.latin ? "" : " script"}]`]);
   if (romTrans) fields.push([both ? "Romanization (translation)" : "Romanization", `[romanization of the ${tgt.name} translation]`]);
 
-  const asked = ["the original text"];
+  const asked = transcribe ? ["the original text"] : [];
   if (romOrig) asked.push("the romanization of the original text");
   asked.push("the translation");
   if (romTrans) asked.push("the romanization of the translation");
 
   const lines = [
     `using ${subject} i shared with you`,
-    `give me ${asked.slice(0, -1).join(", ")} and ${asked[asked.length - 1]}`,
+    `give me ${asked.length > 1 ? `${asked.slice(0, -1).join(", ")} and ` : ""}${asked[asked.length - 1]}`,
     `The original text is in ${src.name}; translate it into ${tgt.name}. The **Translation** field must contain only the ${tgt.name} translation.`,
   ];
   if (romOrig) lines.push(`Romanize the ${src.name} original text using ${src.rom}.`);
@@ -64,7 +68,7 @@ function buildBasePrompt({ srcName, tgtName, text, imageCount: n, advanced, mang
   fields.forEach(([key, placeholder]) => lines.push(`**${key}**: ${placeholder}`));
 
   if (translationOnly) {
-    lines.push("", `Reply with ONLY the fields above. Do not add explanations, notes, comments or any other text.`);
+    lines.push("", `Reply with ONLY ${fields.length > 1 ? "the fields" : "the field"} above. Do not add romanization, explanations, notes, comments or any other text.`);
   } else {
     lines.push("", `**${NOTES_LABEL}:**`);
     lines.push(...notesInstructions({ src, tgt, romOrig, romTrans, advanced }));

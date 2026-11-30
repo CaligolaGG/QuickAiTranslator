@@ -13,7 +13,7 @@ No installs and no build step: just HTML, CSS and plain JavaScript, served by a 
 - **Text or images**: type/paste text, or drag & drop, paste (Ctrl+V) or pick one or more images.
 - **PDFs / books**: drop a PDF, pick all pages (default) or a range, and get the translation in the app or as a **translated PDF** (see below).
 - **Structured reply**: transcribed text, translation, and the **romanization** when a language doesn't use the Latin alphabet (of the original text, of the translation, or both), followed by **Extra explanations and notes**.
-- **Translation only** switch: reply with just the transcription, romanization and translation, no explanations.
+- **Translation only** switch: reply with just the translation, no romanization or explanations (for images, the transcribed text is kept too, so you can see what the model read).
 - **Advanced explanation** switch: section-by-section breakdown of the text (grammar, nuance…) plus notes on the characters used (e.g. kanji meanings and readings).
 - **Extra prompt**: your own instructions, added to the end of every prompt (text, images and PDF pages), e.g. a tone or a list of names. Remembered between sessions.
 - **Manga-Translation** switch: tells the model the images are manga pages and how to read panels and speech bubbles (right to left).
