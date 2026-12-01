@@ -21,6 +21,7 @@ No installs and no build step: just HTML, CSS and plain JavaScript, served by a 
 - **Export** any history entry as a self-contained HTML file (images included; printable to PDF).
 - Streams the answer as it's generated, with Stop, Copy and a "Prompt sent" view. Light and dark mode follow the system.
 - **Model settings** (⚙ next to the model): context length, GPU layers, CPU threads, batch sizes, flash attention, KV cache placement, keep-loaded time, temperature and a **Disable thinking** switch, saved per server, with defaults for an 8 GB GPU + 64 GB RAM running big MoE models (see below).
+- **Unload all models** (⏏ next to ⚙): frees VRAM and RAM by unloading every loaded model on every configured server (Ollama and LM Studio). The status line says how many; hover it for the names.
 - **Thinking models**: thinking is turned off wherever the server allows it (on by default). If a model still reasons, it streams live into a collapsible "Thinking…" panel (saved with the entry).
 
 ## Requirements

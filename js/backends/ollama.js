@@ -66,6 +66,21 @@ export function ollamaBackend(name, url) {
       return { finishReason }; // "length" = ran out of context / token limit
     },
 
+    // Unloads every model Ollama has in memory (keep_alive: 0). Resolves with the unloaded names.
+    async unloadAll() {
+      const res = await fetch(`${url}/api/ps`);
+      if (!res.ok) throw new Error(await errorText(res));
+      const names = ((await res.json()).models || []).map((m) => m.name);
+      const unloaded = [];
+      for (const model of names) {
+        // Chat models unload through /api/generate; embedding models only accept /api/embed.
+        let ok = (await fetch(`${url}/api/generate`, { method: "POST", body: JSON.stringify({ model, keep_alive: 0 }) })).ok;
+        if (!ok) ok = (await fetch(`${url}/api/embed`, { method: "POST", body: JSON.stringify({ model, input: "", keep_alive: 0 }) })).ok;
+        if (ok) unloaded.push(model);
+      }
+      return unloaded;
+    },
+
     unreachableHint: `Can't reach Ollama at <code>${url}</code>. Make sure Ollama is running, then press ↻.`,
   };
 }

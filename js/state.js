@@ -6,7 +6,7 @@ export const els = {
   // status & editor
   statusDot: $("statusDot"), statusText: $("statusText"),
   server: $("server"), model: $("model"), refresh: $("refresh"),
-  settingsBtn: $("settingsBtn"), settingsPanel: $("settingsPanel"), src: $("src"), tgt: $("tgt"), swap: $("swap"),
+  settingsBtn: $("settingsBtn"), settingsPanel: $("settingsPanel"), unloadBtn: $("unloadBtn"), src: $("src"), tgt: $("tgt"), swap: $("swap"),
   text: $("text"), drop: $("drop"), thumbs: $("thumbs"), pick: $("pick"), file: $("file"), warn: $("warn"),
   go: $("go"), stop: $("stop"), clear: $("clear"), manga: $("manga"), tonly: $("tonly"), adv: $("adv"),
   viewer: $("viewer"), extraBox: $("extraBox"), extra: $("extra"), extraBadge: $("extraBadge"),

@@ -83,6 +83,21 @@ export function openAiBackend(name, url) {
       await post("/api/v1/models/load", { model: model.name, ...wanted }, signal);
     },
 
+    // LM Studio: unloads every loaded model instance (embeddings included). Other OpenAI-compatible servers
+    // have no unload API, so nothing happens there. Resolves with the unloaded instance ids.
+    async unloadAll() {
+      const res = await fetch(`${url}/api/v1/models`).catch(() => null);
+      if (!res?.ok) return [];
+      const data = await res.json();
+      if (!Array.isArray(data.models)) return [];
+      const unloaded = [];
+      for (const inst of data.models.flatMap((m) => m.loaded_instances || [])) {
+        await post("/api/v1/models/unload", { instance_id: inst.id });
+        unloaded.push(inst.id);
+      }
+      return unloaded;
+    },
+
     // Streams the reply: onText for the answer, onThinking for reasoning sent separately.
     async streamChat(request, handlers) {
       return backend.native ? nativeChat(request, handlers) : compatChat(request, handlers);

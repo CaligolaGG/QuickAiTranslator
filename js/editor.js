@@ -15,6 +15,7 @@ export function initEditor() {
   initPdfPanel({ onChange: () => { syncSwitches(); validate(); } });
 
   els.refresh.onclick = () => loadModels();
+  els.unloadBtn.onclick = unloadAllModels;
   els.server.onchange = () => selectServer(els.server.value);
   els.model.onchange = () => { prefs.set(modelPrefKey(), els.model.value); validate(); };
   els.text.addEventListener("input", validate);
@@ -130,6 +131,39 @@ export async function loadModels(preferredModel) {
 
 export const currentModel = () => state.models.find((m) => m.name === els.model.value);
 
+// ---------- unload ----------
+// Unloads every loaded model on every configured server (Ollama, LM Studio) and reports it in the status line.
+let statusTimer = 0;
+async function unloadAllModels() {
+  if (state.controller) return;
+  els.unloadBtn.disabled = true;
+  const before = { cls: els.statusDot.className, text: els.statusText.textContent };
+  setStatus("", "Unloading models…");
+
+  const unloaded = [];
+  const failed = [];
+  for (const backend of state.backends) {
+    if (!backend.unloadAll) continue;
+    try {
+      unloaded.push(...await backend.unloadAll());
+    } catch {
+      failed.push(backend.name); // server not running: nothing to unload there
+    }
+  }
+
+  els.unloadBtn.disabled = !!state.controller;
+  const message = unloaded.length ? `Unloaded ${plural(unloaded.length, "model")}` : "No models were loaded";
+  setStatus("ok", message);
+  els.statusText.title = unloaded.join("\n") + (failed.length ? `\n(not reachable: ${failed.join(", ")})` : "");
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => {
+    if (els.statusText.textContent !== message) return;
+    els.statusDot.className = before.cls;
+    els.statusText.textContent = before.text;
+    els.statusText.title = "";
+  }, 5000);
+}
+
 function setStatus(kind, text) {
   els.statusDot.className = "dot" + (kind ? " " + kind : "");
   els.statusText.textContent = text;
@@ -240,6 +274,7 @@ export function showWarn(html) {
 
 export function setRunning(on) {
   els.stop.classList.toggle("hidden", !on);
+  els.unloadBtn.disabled = on; // don't unload the model that is answering
   if (on) els.go.textContent = "Translating…";
   validate(); // restores the idle label
 }
