@@ -31,7 +31,8 @@ function buildBasePrompt({ srcName, tgtName, text, imageCount: n, advanced, mang
   const romOrig = !src.latin && !translationOnly;  // romanize the original text
   const romTrans = !tgt.latin && !translationOnly; // romanize the translation
   const both = romOrig && romTrans;
-  const transcribe = !(translationOnly && !n);
+  // With Extract Text First the OCR text is already shown in its own panel, so it's never repeated either.
+  const transcribe = !ocrImages && !(translationOnly && !n);
 
   let subject;
   if (n && text) subject = `the image${n > 1 ? "s" : ""} and the text`;
@@ -59,8 +60,11 @@ function buildBasePrompt({ srcName, tgtName, text, imageCount: n, advanced, mang
   if (romTrans) lines.push(`Romanize the ${tgt.name} translation using ${tgt.rom}.`);
 
   if (ocrImages) {
-    lines.push("", `The text was read from ${ocrImages > 1 ? "images" : "an image"} by an OCR program, so it may contain recognition errors: `
-      + "silently fix obvious ones from the context, without mentioning the OCR.");
+    // Asking the model to "fix" OCR errors made it rewrite names (e.g. アルス → シルス) and add notes inside the
+    // fields, so it may only fix a character when the right word is certain.
+    lines.push("", `The text was read from ${ocrImages > 1 ? "images" : "an image"} by an OCR program and may contain a few misread characters.`,
+      "Translate it as given. Correct a character only when the intended word is certain from the context; never change or guess names. "
+      + "Do not mention the OCR and do not add notes inside the fields.");
     if (manga) lines.push(`It comes from manga ${ocrImages > 1 ? "pages" : "page"}, one line per speech bubble, already in reading order: keep that order.`);
   }
 
