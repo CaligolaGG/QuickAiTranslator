@@ -66,3 +66,16 @@ export function buildImageNotesPrompt({ srcName, tgtName, n }) {
     `If the image contains no readable text, reply exactly: ${NO_TEXT}`,
   ].join("\n");
 }
+
+// Text read from an image by the OCR model (Extract Text First): translate it, nothing else.
+export function buildImageTextPrompt({ srcName, tgtName, n, text }) {
+  const src = lang(srcName);
+  const tgt = lang(tgtName);
+  return [
+    `This text was read by an OCR program from an image on page ${n} of a ${src.name} book being translated into ${tgt.name}.`,
+    `Translate it into ${tgt.name}. It may contain recognition errors: silently fix obvious ones from the context.`,
+    `Reply with ONLY the ${tgt.name} translation: no notes, no comments, no romanization, no original text.`,
+    "",
+    '"""', text, '"""',
+  ].join("\n");
+}

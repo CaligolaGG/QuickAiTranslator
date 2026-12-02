@@ -18,7 +18,8 @@ export function openAiBackend(name, url) {
     isLmStudio: /lm\s*studio/i.test(name), // also set when the native API answers
     native: false,                         // LM Studio /api/v1 available
 
-    // Returns [{ name, vision, thinking, reasoningOff, maxContext }]. vision is null when the server can't tell.
+    // Returns [{ name, size, params, vision, thinking, tools, moe, reasoningOff, maxContext }] (the editor sorts them).
+    // vision is null when the server can't tell; size is 0 when unknown.
     async fetchModels() {
       const v1 = await fetch(`${url}/api/v1/models`).catch(() => null);
       if (v1?.ok) {
@@ -31,13 +32,17 @@ export function openAiBackend(name, url) {
               const reasoning = m.capabilities?.reasoning || m.reasoning;
               return {
                 name: m.key,
+                size: m.size_bytes || 0,
+                params: m.params_string || "",
                 vision: !!m.capabilities?.vision,
                 thinking: !!reasoning,
+                tools: !!m.capabilities?.trained_for_tool_use,
+                // e.g. architecture "qwen35moe", params "35B-A3B" (35B total, 3B active)
+                moe: /moe/i.test(m.architecture || "") || /-A\d/i.test(m.params_string || ""),
                 reasoningOff: !!reasoning?.allowed_options?.includes("off"),
                 maxContext: m.max_context_length || 0,
               };
-            })
-            .sort((a, b) => (b.vision - a.vision) || a.name.localeCompare(b.name));
+            });
         }
       }
       backend.native = false;
@@ -47,8 +52,7 @@ export function openAiBackend(name, url) {
         const data = await v0.json();
         return (data.data || [])
           .filter((m) => m.type !== "embeddings")
-          .map((m) => ({ name: m.id, vision: m.type === "vlm", thinking: false }))
-          .sort((a, b) => (b.vision - a.vision) || a.name.localeCompare(b.name));
+          .map((m) => ({ name: m.id, size: 0, vision: m.type === "vlm", thinking: false }));
       }
       // Generic OpenAI-compatible server.
       const res = await fetch(`${url}/v1/models`);
@@ -56,8 +60,7 @@ export function openAiBackend(name, url) {
       const data = await res.json();
       return (data.data || [])
         .filter((m) => !/embed/i.test(m.id))
-        .map((m) => ({ name: m.id, vision: null, thinking: false }))
-        .sort((a, b) => a.name.localeCompare(b.name));
+        .map((m) => ({ name: m.id, size: 0, vision: null, thinking: false }));
     },
 
     // LM Studio: make sure the model is loaded with the Model settings' load config (reloads it if not).
@@ -96,6 +99,17 @@ export function openAiBackend(name, url) {
         unloaded.push(inst.id);
       }
       return unloaded;
+    },
+
+    // LM Studio: unloads every loaded instance of one model. Resolves with the unloaded instance ids.
+    async unloadModel(name) {
+      if (!backend.native) return [];
+      const res = await fetch(`${url}/api/v1/models`);
+      if (!res.ok) throw new Error(await errorText(res));
+      const entry = (await res.json()).models?.find((m) => m.key === name);
+      const ids = (entry?.loaded_instances || []).map((inst) => inst.id);
+      for (const id of ids) await post("/api/v1/models/unload", { instance_id: id });
+      return ids;
     },
 
     // Streams the reply: onText for the answer, onThinking for reasoning sent separately.

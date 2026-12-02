@@ -1,7 +1,7 @@
 // Helpers describing a saved history entry:
 // { id, ts, server, model, src, tgt, translationOnly, advanced, manga, text, images: [b64], prompt, output, stopped,
 //   thinking, thinkingSeconds, durationSeconds }  (thinking: the model's reasoning, only for thinking models;
-//   durationSeconds: total response time)
+//   durationSeconds: total response time; ocr: { server, model, prompt, text } when Extract Text First was on)
 // Translated PDFs have kind: "pdf" plus { pdfName, pageCount, range: [from, to],
 //   pages: [{ n, translation, images: [{ b64, notes }], note }] } (text "", images [], output "").
 

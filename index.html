@@ -36,7 +36,9 @@
           <select id="server" title="LLM servers are listed in config.json"></select>
         </div>
         <div>
-          <label class="small" for="model">Model</label>
+          <label class="small model-label" for="model">Model
+            <span class="model-legend" title="Model capabilities">👁 vision · 🧠 thinking · 🔧 tools · 🧩 MoE · 🔊 audio</span>
+          </label>
           <select id="model"></select>
         </div>
         <button class="icon-btn" id="refresh" title="Reload model list" aria-label="Reload model list">↻</button>
@@ -45,6 +47,25 @@
       </div>
 
       <div class="settings-panel hidden" id="settingsPanel"></div>
+
+      <!-- Extract Text First: the OCR model that reads the text in images before the model above translates it -->
+      <div class="model-row ocr-row hidden" id="ocrRow">
+        <div class="server-col">
+          <label class="small" for="ocrServer">Server</label>
+          <select id="ocrServer"></select>
+        </div>
+        <div>
+          <label class="small" for="ocrModel" title="A vision model that reads the text in images; the model above then translates it"><span class="ocr-tag">OCR</span> Model</label>
+          <select id="ocrModel"></select>
+        </div>
+        <div class="load-col">
+          <label class="small" for="ocrLoad">Load models</label>
+          <select id="ocrLoad" title="Both at once: faster. One at a time: the other model is unloaded before each step, so two big models never share the memory.">
+            <option value="both">Both at once</option>
+            <option value="one">One at a time</option>
+          </select>
+        </div>
+      </div>
 
       <div class="lang-row">
         <div>
@@ -110,6 +131,9 @@
         <button class="secondary hidden" id="stop">Stop</button>
         <button class="secondary" id="clear">New</button>
         <div class="switches">
+          <label class="switch" title="Images and PDF scans/pictures: an OCR model reads the text first, then the model above translates it as text">
+            <input type="checkbox" id="extractFirst"><span class="track"></span> Extract Text First
+          </label>
           <label class="switch" title="Images are manga pages: read panels and speech bubbles right to left">
             <input type="checkbox" id="manga"><span class="track"></span> Manga-Translation
           </label>
@@ -137,6 +161,10 @@
         </div>
       </div>
       <div class="hidden" id="bookStyle"></div>
+      <details class="thinking ocr-box hidden" id="ocrBox" open>
+        <summary><span class="ocr-tag">OCR</span> <span id="ocrLabel">Extracted text</span></summary>
+        <pre id="ocrText"></pre>
+      </details>
       <details class="thinking hidden" id="thinkBox">
         <summary><span id="thinkLabel">Thinking…</span></summary>
         <pre id="thinkText"></pre>

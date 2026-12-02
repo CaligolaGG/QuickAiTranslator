@@ -23,17 +23,34 @@ export function ollamaBackend(name, url) {
     url,
     kind: "ollama",
 
-    // Returns [{ name, vision, thinking }], vision models first.
+    // Returns [{ name, size, params, vision, thinking, tools, audio, moe }] (the editor sorts them).
     async fetchModels() {
       const res = await fetch(`${url}/api/tags`);
       if (!res.ok) throw new Error(await errorText(res));
       const data = await res.json();
-      return (data.models || [])
-        .map((m) => {
-          const caps = m.capabilities || [];
-          return { name: m.name, vision: caps.includes("vision"), thinking: caps.includes("thinking") };
-        })
-        .sort((a, b) => (b.vision - a.vision) || a.name.localeCompare(b.name));
+      const models = (data.models || []).map((m) => {
+        const caps = m.capabilities || [];
+        return {
+          name: m.name,
+          size: m.size || 0,
+          params: m.details?.parameter_size || "",
+          vision: caps.includes("vision"),
+          thinking: caps.includes("thinking"),
+          tools: caps.includes("tools"),
+          audio: caps.includes("audio"),
+          moe: false,
+        };
+      });
+      // MoE isn't in /api/tags; /api/show has "<arch>.expert_count" for mixture-of-experts models.
+      await Promise.all(models.map(async (m) => {
+        try {
+          const show = await fetch(`${url}/api/show`, { method: "POST", body: JSON.stringify({ model: m.name }) });
+          if (!show.ok) return;
+          const info = (await show.json()).model_info || {};
+          m.moe = Object.entries(info).some(([k, v]) => /\.expert_count$/.test(k) && v > 1);
+        } catch {}
+      }));
+      return models;
     },
 
     // Streams the reply: onText for the answer, onThinking for the model's reasoning.
@@ -79,6 +96,15 @@ export function ollamaBackend(name, url) {
         if (ok) unloaded.push(model);
       }
       return unloaded;
+    },
+
+    // Unloads one model if Ollama has it in memory (asking for an unloaded one would load it first).
+    async unloadModel(name) {
+      const res = await fetch(`${url}/api/ps`);
+      if (!res.ok) throw new Error(await errorText(res));
+      if (!((await res.json()).models || []).some((m) => m.name === name)) return [];
+      await fetch(`${url}/api/generate`, { method: "POST", body: JSON.stringify({ model: name, keep_alive: 0 }) });
+      return [name];
     },
 
     unreachableHint: `Can't reach Ollama at <code>${url}</code>. Make sure Ollama is running, then press ↻.`,

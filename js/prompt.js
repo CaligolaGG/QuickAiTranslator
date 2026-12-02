@@ -5,7 +5,7 @@ import { plural } from "./utils.js";
 
 export const NOTES_LABEL = "Extra explanations and notes";
 
-const MANGA_RULES = [
+export const MANGA_RULES = [
   "Reading order rules:",
   "1. Panels are read from the TOP of the page to the BOTTOM; panels side by side in the same row are read from right to left. The top panel always comes before the bottom panel.",
   "2. Inside each panel, the speech bubble that is further to the RIGHT is read FIRST, then the ones to its left.",
@@ -18,11 +18,12 @@ export function appendExtraPrompt(prompt, extra) {
   return text ? `${prompt}\n\nAdditional instructions:\n${text}` : prompt;
 }
 
-export function buildPrompt({ srcName, tgtName, text, imageCount: n, advanced, manga = false, translationOnly = false, extraPrompt = "" }) {
-  return appendExtraPrompt(buildBasePrompt({ srcName, tgtName, text, imageCount: n, advanced, manga, translationOnly }), extraPrompt);
+// ocrImages > 0: the text was read from that many images by an OCR model ("Extract Text First").
+export function buildPrompt({ srcName, tgtName, text, imageCount: n, advanced, manga = false, translationOnly = false, extraPrompt = "", ocrImages = 0 }) {
+  return appendExtraPrompt(buildBasePrompt({ srcName, tgtName, text, imageCount: n, advanced, manga, translationOnly, ocrImages }), extraPrompt);
 }
 
-function buildBasePrompt({ srcName, tgtName, text, imageCount: n, advanced, manga, translationOnly }) {
+function buildBasePrompt({ srcName, tgtName, text, imageCount: n, advanced, manga, translationOnly, ocrImages }) {
   const src = lang(srcName);
   const tgt = lang(tgtName);
   // Translation only: never romanize, and skip the transcription for typed text (it would just repeat the
@@ -56,6 +57,12 @@ function buildBasePrompt({ srcName, tgtName, text, imageCount: n, advanced, mang
   ];
   if (romOrig) lines.push(`Romanize the ${src.name} original text using ${src.rom}.`);
   if (romTrans) lines.push(`Romanize the ${tgt.name} translation using ${tgt.rom}.`);
+
+  if (ocrImages) {
+    lines.push("", `The text was read from ${ocrImages > 1 ? "images" : "an image"} by an OCR program, so it may contain recognition errors: `
+      + "silently fix obvious ones from the context, without mentioning the OCR.");
+    if (manga) lines.push(`It comes from manga ${ocrImages > 1 ? "pages" : "page"}, one line per speech bubble, already in reading order: keep that order.`);
+  }
 
   if (n && manga) {
     lines.push("", `${n > 1 ? "These images are manga pages, so they are" : "This image is a manga page, so it is"} read from right to left.`, ...MANGA_RULES);

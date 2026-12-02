@@ -29,6 +29,7 @@ export async function exportEntry(e) {
     `${e.src} → ${e.tgt}`,
     d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }),
     e.server ? `${e.server}: ${e.model}` : e.model,
+    e.ocr && `OCR: ${e.ocr.server}: ${e.ocr.model}`,
     e.durationSeconds && `took ${formatDuration(e.durationSeconds)}`,
     e.translationOnly && "translation only",
     e.advanced && "advanced explanation",
@@ -53,6 +54,7 @@ ${css}
   <div class="meta">${escapeHtml(meta)}</div>
   ${imgs ? `<section class="card"><h2>Image${e.images.length > 1 ? "s" : ""}</h2><div class="imgs">${imgs}</div></section>` : ""}
   ${e.text ? `<section class="card"><h2>Text</h2><div class="src">${escapeHtml(e.text)}</div></section>` : ""}
+  ${e.ocr?.text ? `<section class="card"><h2>Extracted text (OCR)</h2><div class="src">${escapeHtml(e.ocr.text)}</div></section>` : ""}
   <section class="card"><h2>Result</h2>${renderMarkdown(cleanOutput(e.output))}</section>
   ${e.thinking ? `<details><summary>Model reasoning</summary><pre>${escapeHtml(e.thinking.trim())}</pre></details>` : ""}
   <details><summary>Prompt sent</summary><pre>${escapeHtml(e.prompt)}</pre></details>

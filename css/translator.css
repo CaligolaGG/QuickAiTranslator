@@ -7,6 +7,14 @@
 .model-row { display: flex; gap: 8px; align-items: end; margin-bottom: 14px; }
 .model-row > div { flex: 1; min-width: 0; }
 .model-row > .server-col { flex: 0 0 150px; }
+label.small.model-label { display: flex; justify-content: space-between; gap: 8px; }
+.model-legend { min-width: 0; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.model-row > .load-col { flex: 0 0 150px; }
+.ocr-row { margin-top: -4px; padding-top: 12px; border-top: 1px dashed var(--border); }
+.ocr-tag {
+  display: inline-block; padding: 0 6px; border-radius: 5px; font-size: 10px; font-weight: 700; letter-spacing: .05em;
+  background: var(--accent-soft); color: var(--accent); vertical-align: 1px;
+}
 .icon-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 
 /* ---------- model settings panel ---------- */
@@ -157,6 +165,8 @@ details.thinking { margin: 0 0 12px; border: 1px solid var(--border); border-rad
   white-space: pre-wrap; font: inherit; font-size: 12px; color: var(--muted);
 }
 @keyframes pulse { 50% { opacity: .45; } }
+.ocr-box pre { color: var(--text); font-size: 13px; }
+.ocr-box.active #ocrLabel { color: var(--accent); animation: pulse 1.4s ease-in-out infinite; }
 
 .cursor::after { content: "▍"; color: var(--accent); animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }

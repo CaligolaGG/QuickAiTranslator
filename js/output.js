@@ -16,10 +16,20 @@ export function initOutput() {
 
 export function renderOutput(streaming = false) {
   const clean = cleanOutput(state.rawOutput);
+  renderOcr(false);
   renderThinking(streaming && !clean && state.thinkingStart > 0);
   if (clean) els.output.innerHTML = renderMarkdown(clean);
   else els.output.innerHTML = streaming ? "<p></p>" : `<span class="placeholder">No output.</span>`;
   if (streaming) els.output.lastElementChild?.classList.add("cursor"); // blinking caret while generating
+}
+
+// "OCR · Extracted text" panel (Extract Text First): the text the OCR model read, live while it reads.
+export function renderOcr(active) {
+  els.ocrBox.classList.toggle("hidden", !state.rawOcr && !active);
+  els.ocrBox.classList.toggle("active", active);
+  const model = state.ocrModelName ? ` · ${state.ocrModelName}` : "";
+  els.ocrLabel.textContent = (active ? "Reading the text…" : "Extracted text") + model;
+  if (els.ocrText.textContent !== state.rawOcr) els.ocrText.textContent = state.rawOcr;
 }
 
 // Collapsible "Thinking…" panel: live while the model reasons, then "Thought for Ns".
@@ -122,6 +132,9 @@ export function resetOutput() {
   els.bookStyle.classList.add("hidden");
   state.rawOutput = "";
   state.rawThinking = "";
+  state.rawOcr = "";
+  state.ocrModelName = "";
+  renderOcr(false);
   state.thinkingStart = 0;
   state.thinkingSeconds = 0;
   state.durationSeconds = 0;

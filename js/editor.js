@@ -7,14 +7,19 @@ import { toJpegBase64, jpegUrl } from "./images.js";
 import { escapeHtml, plural } from "./utils.js";
 import { initPdfPanel, loadPdfFile, setPdf, pdfProblem } from "./pdf/panel.js";
 import { initModelSettings, renderModelSettings } from "./model-settings.js";
+import { sortModels, modelOptions } from "./models.js";
+import {
+  initOcr, initOcrServers, loadOcrModels, selectOcrServer, ocrEnabled, ocrProblem, setExtractFirst,
+} from "./ocr.js";
 
 export function initEditor() {
   initLanguages();
   initImageInput();
   initModelSettings();
   initPdfPanel({ onChange: () => { syncSwitches(); validate(); } });
+  initOcr({ onChange: validate });
 
-  els.refresh.onclick = () => loadModels();
+  els.refresh.onclick = () => { loadModels(); if (ocrEnabled()) loadOcrModels(); };
   els.unloadBtn.onclick = unloadAllModels;
   els.server.onchange = () => selectServer(els.server.value);
   els.model.onchange = () => { prefs.set(modelPrefKey(), els.model.value); validate(); };
@@ -80,6 +85,7 @@ export function initServers(backends) {
   const saved = prefs.get("server", "");
   els.server.value = backends.some((b) => b.name === saved) ? saved : backends[0].name;
   state.backend = backends.find((b) => b.name === els.server.value);
+  initOcrServers(backends);
 }
 
 // Switches to another server and loads its models (optionally selecting `preferredModel`).
@@ -119,10 +125,8 @@ export async function loadModels(preferredModel) {
   if (state.backend !== backend) return;
   renderModelSettings(); // the server type (LM Studio or not) is known now
 
-  state.models = models;
-  els.model.innerHTML = models.length
-    ? models.map((m) => `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)}${m.vision ? "  · vision" : ""}</option>`).join("")
-    : `<option value="">No models available</option>`;
+  state.models = sortModels(models);
+  els.model.innerHTML = modelOptions(models);
   const wanted = [preferredModel, savedModel()].find((n) => n && models.some((m) => m.name === n));
   if (wanted) els.model.value = wanted;
   setStatus("ok", `${backend.name} · ${plural(models.length, "model")}`);
@@ -132,14 +136,9 @@ export async function loadModels(preferredModel) {
 export const currentModel = () => state.models.find((m) => m.name === els.model.value);
 
 // ---------- unload ----------
-// Unloads every loaded model on every configured server (Ollama, LM Studio) and reports it in the status line.
-let statusTimer = 0;
-async function unloadAllModels() {
-  if (state.controller) return;
-  els.unloadBtn.disabled = true;
-  const before = { cls: els.statusDot.className, text: els.statusText.textContent };
-  setStatus("", "Unloading models…");
-
+// Unloads every loaded model on every configured server (Ollama, LM Studio).
+// Resolves with { unloaded: [names], failed: [servers not reachable] }.
+export async function unloadEverything() {
   const unloaded = [];
   const failed = [];
   for (const backend of state.backends) {
@@ -150,6 +149,17 @@ async function unloadAllModels() {
       failed.push(backend.name); // server not running: nothing to unload there
     }
   }
+  return { unloaded, failed };
+}
+
+// ⏏ button: unloads everything and reports it in the status line.
+let statusTimer = 0;
+async function unloadAllModels() {
+  if (state.controller) return;
+  els.unloadBtn.disabled = true;
+  const before = { cls: els.statusDot.className, text: els.statusText.textContent };
+  setStatus("", "Unloading models…");
+  const { unloaded, failed } = await unloadEverything();
 
   els.unloadBtn.disabled = !!state.controller;
   const message = unloaded.length ? `Unloaded ${plural(unloaded.length, "model")}` : "No models were loaded";
@@ -235,15 +245,17 @@ export function closeViewer() { els.viewer.classList.add("hidden"); }
 export function validate() {
   if (state.pdf) return validatePdf();
   const m = currentModel();
+  // Extract Text First: the OCR model reads the images, so only it needs vision.
+  const ocr = state.images.length && ocrEnabled() ? ocrProblem() : "";
   // vision is null when the server can't tell (generic OpenAI-compatible servers): allow images then.
-  const imagesNeedVision = state.images.length && m && m.vision === false;
-  let msg = "";
-  if (imagesNeedVision) msg = `“${escapeHtml(m.name)}” can't read images. Pick a model marked <b>· vision</b>.`;
-  else if (els.src.value === els.tgt.value) msg = "Source and target languages are the same.";
+  const imagesNeedVision = state.images.length && !ocrEnabled() && m && m.vision === false;
+  let msg = ocr;
+  if (imagesNeedVision) msg = `“${escapeHtml(m.name)}” can't read images. Pick a model marked 👁 (vision), or turn on Extract Text First.`;
+  else if (!msg && els.src.value === els.tgt.value) msg = "Source and target languages are the same.";
   showMessage(msg);
 
   const empty = !state.images.length && !els.text.value.trim();
-  els.go.disabled = !!state.controller || !m || empty || !!imagesNeedVision;
+  els.go.disabled = !!state.controller || !m || empty || !!imagesNeedVision || !!ocr;
   if (!state.controller) els.go.textContent = "Translate";
 }
 
@@ -251,13 +263,14 @@ export function validate() {
 function validatePdf() {
   const m = currentModel();
   const range = pdfProblem();
-  let msg = range;
+  const ocr = ocrEnabled() ? ocrProblem() : "";
+  let msg = range || ocr;
   if (!msg && els.src.value === els.tgt.value) msg = "Source and target languages are the same.";
-  if (!msg && m && m.vision === false) {
+  if (!msg && m && m.vision === false && !ocrEnabled()) {
     msg = `“${escapeHtml(m.name)}” can't read images: scanned pages and the text inside images will be skipped.`;
   }
   showMessage(msg);
-  els.go.disabled = !!state.controller || !m || !!range;
+  els.go.disabled = !!state.controller || !m || !!range || !!ocr;
   if (!state.controller) els.go.textContent = "Translate PDF";
 }
 
@@ -314,6 +327,12 @@ export function fillFromEntry(e, manga) {
   els.adv.checked = !!e.advanced;
   syncSwitches();
   els.manga.checked = manga;
+  // Entries made with Extract Text First turn it back on with their OCR model.
+  setExtractFirst(!!e.ocr);
+  if (e.ocr && state.backends.some((b) => b.name === e.ocr.server)) {
+    if (e.ocr.server !== state.ocrBackend?.name || !state.ocrModels.length) selectOcrServer(e.ocr.server, e.ocr.model);
+    else if (state.ocrModels.some((m) => m.name === e.ocr.model)) els.ocrModel.value = e.ocr.model;
+  }
   if (e.extraPrompt !== undefined) setExtraPrompt(e.extraPrompt); // shown, not saved as the remembered one
   state.errorMsg = "";
   renderThumbs();

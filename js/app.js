@@ -3,10 +3,11 @@
 import { els, state } from "./state.js";
 import {
   initEditor, initServers, loadModels, currentModel, validate, showWarn, setRunning,
-  readRequest, readPdfOptions, fillFromEntry, resetEditor, closeViewer,
+  readRequest, readPdfOptions, fillFromEntry, resetEditor, closeViewer, unloadEverything,
 } from "./editor.js";
 import {
   initOutput, renderOutput, scheduleRender, showPrompt, resetOutput, startTimer, stopTimer, renderTime, renderBook, showStatus,
+  renderOcr,
 } from "./output.js";
 import { initHistoryPanel, loadHistory, saveEntry, setActive } from "./history-panel.js";
 import { buildPrompt, cleanOutput, promptWithImageNote } from "./prompt.js";
@@ -16,12 +17,33 @@ import { escapeHtml, plural } from "./utils.js";
 import { translateBook } from "./pdf/book.js";
 import { printBook } from "./pdf/print.js";
 import { getModelSettings } from "./model-settings.js";
+import { readOcrRequest, buildOcrPrompt, ocrImage, modelSwitcher } from "./ocr.js";
+import { prefs } from "./storage.js";
 
-// Loads the model with the Model settings first where the server supports it (LM Studio).
-async function prepareModel(model, settings, onStatus) {
-  if (!state.backend.prepare) return;
-  await state.backend.prepare(model, settings, { signal: state.controller.signal, onStatus });
+// Unloads every loaded model (all servers) when this request uses a model the previous one didn't use (also
+// across sessions), so switching models can't pile up several big models in memory and run out of it.
+// Turning Extract Text First on only adds a model, so it doesn't count as a switch.
+async function ejectIfSwitched(used, onStatus) {
+  const keys = used.map((u) => `${u.backend.name}\n${u.model.name}`);
+  let last = [];
+  try { last = JSON.parse(prefs.get("lastModels", "[]")) || []; } catch {}
+  prefs.set("lastModels", JSON.stringify(keys));
+  if (!last.some((k) => !keys.includes(k))) return;
+  onStatus("You switched model: unloading all loaded models first…");
+  await unloadEverything();
 }
+
+// Text of the "Prompt sent" panel. With Extract Text First there are two requests: OCR, then translation.
+function promptText(prompt, imageCount, ocr) {
+  if (!ocr) return promptWithImageNote(prompt, imageCount);
+  return `① OCR · ${ocr.model} (once per image)\n\n${promptWithImageNote(ocr.prompt, 1)}\n\n`
+    + `② Translation · the text read above is sent as text\n\n${prompt || "—"}`;
+}
+
+// Text read from several images, labelled per image.
+const joinOcr = (parts) => (parts.length === 1
+  ? parts[0]
+  : parts.map((t, i) => `[Image ${i + 1}]\n${t || "(no text)"}`).join("\n\n"));
 
 async function translate() {
   state.errorMsg = "";
@@ -31,15 +53,22 @@ async function translate() {
 
   const model = currentModel();
   const req = readRequest();
-  const prompt = buildPrompt({
-    srcName: req.src, tgtName: req.tgt, text: req.text,
-    imageCount: req.images.length, advanced: req.advanced, manga: req.manga, translationOnly: req.translationOnly,
-    extraPrompt: req.extraPrompt,
+  const ocr = req.images.length ? readOcrRequest() : null; // Extract Text First
+  const main = { backend: state.backend, model, settings: getModelSettings() };
+  const promptFor = (text) => buildPrompt({
+    srcName: req.src, tgtName: req.tgt, text,
+    imageCount: ocr ? 0 : req.images.length, advanced: req.advanced, manga: req.manga, translationOnly: req.translationOnly,
+    extraPrompt: req.extraPrompt, ocrImages: ocr ? req.images.length : 0,
   });
+  const ocrInfo = ocr && {
+    server: ocr.backend.name, model: ocr.model.name, prompt: buildOcrPrompt({ srcName: req.src, manga: req.manga }), text: "",
+  };
+  let prompt = ocr ? "" : promptFor(req.text);
 
   state.controller = new AbortController();
+  const signal = state.controller.signal;
   resetOutput();
-  showPrompt(promptWithImageNote(prompt, req.images.length));
+  showPrompt(promptText(prompt, req.images.length, ocrInfo));
   setActive(null);
   setRunning(true);
   startTimer();
@@ -51,19 +80,46 @@ async function translate() {
   const endThinking = () => {
     if (state.thinkingStart && !state.thinkingSeconds) state.thinkingSeconds = (Date.now() - state.thinkingStart) / 1000;
   };
-  const settings = getModelSettings();
+  let noText = false;
   try {
-    await prepareModel(model, settings, (text) => showStatus(text));
-    renderOutput(true);
-    ({ finishReason } = await state.backend.streamChat({ model, prompt, images: req.images, settings }, {
-      signal: state.controller.signal,
-      onThinking: (chunk) => {
-        if (!state.thinkingStart) state.thinkingStart = Date.now();
-        state.rawThinking += chunk;
-        scheduleRender();
-      },
-      onText: (chunk) => { endThinking(); state.rawOutput += chunk; scheduleRender(); },
-    }) || {});
+    await ejectIfSwitched(ocr ? [main, ocr] : [main], showStatus);
+    const use = modelSwitcher({ main, ocr, signal, onStatus: showStatus });
+    if (ocr) {
+      // Step 1: the OCR model reads each image; step 2 sends that text to the translation model.
+      await use("ocr");
+      state.ocrModelName = ocr.model.name;
+      const parts = [];
+      for (const b64 of req.images) {
+        let live = "";
+        state.rawOcr = joinOcr([...parts, live]);
+        renderOcr(true);
+        showStatus(`Reading the text with ${ocr.model.name}…`);
+        parts.push(await ocrImage(ocr, {
+          b64, prompt: ocrInfo.prompt, signal,
+          onText: (chunk) => { live += chunk; state.rawOcr = joinOcr([...parts, live]); renderOcr(true); },
+        }));
+      }
+      state.rawOcr = ocrInfo.text = parts.some(Boolean) ? joinOcr(parts) : "";
+      renderOcr(false);
+      if (!state.rawOcr) noText = true;
+      else {
+        prompt = promptFor([req.text, state.rawOcr].filter(Boolean).join("\n\n"));
+        showPrompt(promptText(prompt, req.images.length, ocrInfo));
+      }
+    }
+    if (!noText) {
+      await use("main");
+      renderOutput(true);
+      ({ finishReason } = await main.backend.streamChat({ model, prompt, images: ocr ? [] : req.images, settings: main.settings }, {
+        signal,
+        onThinking: (chunk) => {
+          if (!state.thinkingStart) state.thinkingStart = Date.now();
+          state.rawThinking += chunk;
+          scheduleRender();
+        },
+        onText: (chunk) => { endThinking(); state.rawOutput += chunk; scheduleRender(); },
+      }) || {});
+    }
   } catch (e) {
     if (e.name === "AbortError") stopped = true;
     else { failed = true; showWarn(`Error: ${escapeHtml(e.message || String(e))}`); }
@@ -76,7 +132,9 @@ async function translate() {
   }
 
   const answered = !!cleanOutput(state.rawOutput);
-  if (!answered && !stopped && !failed) {
+  if (noText && !stopped && !failed) {
+    showWarn(`The OCR model (${escapeHtml(ocr.model.name)}) found no text in the image${req.images.length > 1 ? "s" : ""}.`);
+  } else if (!answered && !stopped && !failed) {
     showWarn(finishReason === "length"
       ? (state.rawThinking
         ? "The model used up its context window while thinking and never wrote an answer. Try again, or pick a model that doesn't think."
@@ -85,7 +143,7 @@ async function translate() {
   }
   if (answered) {
     await saveEntry({
-      id: newEntryId(), ts: Date.now(), ...req, prompt, output: state.rawOutput, stopped,
+      id: newEntryId(), ts: Date.now(), ...req, prompt, output: state.rawOutput, stopped, ...(ocrInfo && { ocr: ocrInfo }),
       thinking: state.rawThinking, thinkingSeconds: state.thinkingSeconds, durationSeconds: state.durationSeconds,
     });
   }
@@ -95,6 +153,8 @@ async function translate() {
 async function translatePdf() {
   const model = currentModel();
   const req = readRequest();
+  const ocr = readOcrRequest(); // Extract Text First: scanned pages and images are read by the OCR model
+  const main = { backend: state.backend, model, settings: getModelSettings() };
   const { from, to, output } = readPdfOptions();
   const compact = output === "pdf";
   const pdf = state.pdf;
@@ -110,13 +170,15 @@ async function translatePdf() {
 
   let book = partial;
   let stopped = false;
-  const settings = getModelSettings();
+  const signal = state.controller.signal;
   try {
-    await prepareModel(model, settings, (text) => renderBook(partial, { status: text, compact }));
+    const onStatus = (text) => renderBook(partial, { status: text, compact });
+    await ejectIfSwitched(ocr ? [main, ocr] : [main], onStatus);
     book = await translateBook({
-      pdf, from, to, backend: state.backend, model, settings,
+      pdf, from, to, backend: main.backend, model, settings: main.settings,
       srcName: req.src, tgtName: req.tgt, extraPrompt: req.extraPrompt,
-      signal: state.controller.signal,
+      ocr, use: modelSwitcher({ main, ocr, signal, onStatus }),
+      signal,
       onProgress: ({ n, done, total, step }) => {
         status = `${step} ${n} · ${done + 1} of ${total}…`;
         renderBook(partial, { status, compact });
@@ -145,17 +207,23 @@ async function translatePdf() {
     id: newEntryId(), ts: Date.now(), kind: "pdf", ...req, text: "", images: [],
     pdfName: pdf.name, pageCount: pdf.pageCount, range: [from, to], pages,
     prompt: book.samplePrompt || "", output: "", stopped, durationSeconds: state.durationSeconds,
+    ...(ocr && { ocr: { server: ocr.backend.name, model: ocr.model.name, prompt: book.ocrPrompt || "" } }),
   };
   const summary = `${plural(pages.length, "page")} translated${stopped ? " (stopped)" : ""}.`;
   renderBook(entry, { status: compact ? `${summary} Use “Save as PDF” in the print dialog.` : summary, compact });
-  showPrompt(entry.prompt ? `Example (first request):\n\n${entry.prompt}` : "—");
+  showPrompt(bookPromptText(entry));
   await saveEntry(entry);
   if (compact) printBook(entry);
 }
 
+function bookPromptText(e) {
+  const example = e.prompt ? `Example (first translation request):\n\n${e.prompt}` : "—";
+  return e.ocr ? `① OCR · ${e.ocr.model} (scanned pages and images)\n\n${e.ocr.prompt}\n\n② ${example}` : example;
+}
+
 function openBookEntry(e) {
   renderBook(e, { status: `${e.pdfName} · ${plural(e.pages.length, "page")} translated${e.stopped ? " (stopped)" : ""}` });
-  showPrompt(e.prompt ? `Example (first request):\n\n${e.prompt}` : "—");
+  showPrompt(bookPromptText(e));
 }
 
 function openEntry(e) {
@@ -171,11 +239,13 @@ function openEntry(e) {
   }
   state.rawOutput = e.output;
   state.rawThinking = e.thinking || "";
+  state.rawOcr = e.ocr?.text || "";
+  state.ocrModelName = e.ocr?.model || "";
   state.thinkingSeconds = e.thinkingSeconds || 0;
   state.durationSeconds = e.durationSeconds || 0; // older entries have no time
   renderTime();
   renderOutput(false);
-  showPrompt(promptWithImageNote(e.prompt, e.images.length));
+  showPrompt(promptText(e.prompt, e.images.length, e.ocr));
   setActive(e.id);
 }
 

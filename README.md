@@ -8,7 +8,7 @@ No installs and no build step: just HTML, CSS and plain JavaScript, served by a 
 
 ## Features
 
-- **Server picker** (Ollama, LM Studio, or any server you add to `config.json`) and **model picker** with the models available there (models that can read images are marked `· vision`).
+- **Server picker** (Ollama, LM Studio, or any server you add to `config.json`) and **model picker** with the models available there, **smallest first**, each with its parameter count, size on disk and capability icons: 👁 vision, 🧠 thinking, 🔧 tools, 🧩 MoE, 🔊 audio.
 - **Language pair** selector (default Japanese → English) with a ⇄ button to swap them.
 - **Text or images**: type/paste text, or drag & drop, paste (Ctrl+V) or pick one or more images.
 - **PDFs / books**: drop a PDF, pick all pages (default) or a range, and get the translation in the app or as a **translated PDF** (see below).
@@ -16,11 +16,13 @@ No installs and no build step: just HTML, CSS and plain JavaScript, served by a 
 - **Translation only** switch: reply with just the translation, no romanization or explanations (for images, the transcribed text is kept too, so you can see what the model read).
 - **Advanced explanation** switch: section-by-section breakdown of the text (grammar, nuance…) plus notes on the characters used (e.g. kanji meanings and readings).
 - **Extra prompt**: your own instructions, added to the end of every prompt (text, images and PDF pages), e.g. a tone or a list of names. Remembered between sessions.
+- **Extract Text First** switch: for images (and a PDF's scanned pages and pictures), a separate **OCR** model reads the text first, then the translation model translates it as plain text, two requests in a row (see below).
 - **Manga-Translation** switch: tells the model the images are manga pages and how to read panels and speech bubbles (right to left).
 - **History** sidebar with every translation (images, text and answer), saved in the browser. Click to reopen, select with checkboxes / Ctrl+click / Shift+click, delete one, many or all.
 - **Export** any history entry as a self-contained HTML file (images included; printable to PDF).
 - Streams the answer as it's generated, with Stop, Copy and a "Prompt sent" view. Light and dark mode follow the system.
 - **Model settings** (⚙ next to the model): context length, GPU layers, CPU threads, batch sizes, flash attention, KV cache placement, keep-loaded time, temperature and a **Disable thinking** switch, saved per server, with defaults for an 8 GB GPU + 64 GB RAM running big MoE models (see below).
+- **Switching models unloads the old ones**: when you press Translate with a different model than last time, every loaded model (all servers) is unloaded first, so models picked by accident can't pile up in memory and crash the system.
 - **Unload all models** (⏏ next to ⚙): frees VRAM and RAM by unloading every loaded model on every configured server (Ollama and LM Studio). The status line says how many; hover it for the names.
 - **Thinking models**: thinking is turned off wherever the server allows it (on by default). If a model still reasons, it streams live into a collapsible "Thinking…" panel (saved with the entry).
 
@@ -35,6 +37,22 @@ No installs and no build step: just HTML, CSS and plain JavaScript, served by a 
 ```powershell
 ollama pull qwen2.5vl:7b
 ```
+
+## Extract Text First (OCR + translation model)
+
+Turn on **Extract Text First** and a second row appears under the model picker, tagged **OCR**: its own server and model (any vision model; a small OCR model such as PaddleOCR-VL works well, and is picked by default when nothing was chosen yet). With images attached:
+
+1. the **OCR model** reads the text in each image (one request per image, in reading order; with Manga-Translation on it gets the manga reading rules);
+2. that text (plus anything you typed) is sent to the **translation model** as plain text, with the usual format and switches.
+
+The result card shows the text that was read in an **OCR · Extracted text** panel, and **Prompt sent** shows both requests. The translation model doesn't need vision, so a strong text-only model can translate what a small OCR model reads. PDFs work too: scanned pages and the images inside pages are read by the OCR model, text pages are translated as usual.
+
+**Load models** chooses how the two models share memory:
+
+- **Both at once** (default): both stay loaded; faster when they fit in VRAM/RAM together.
+- **One at a time**: before each step the other model is unloaded, so only one is in memory. For a PDF, every page is read by the OCR model first, then the OCR model is unloaded and everything is translated (instead of swapping models on every page).
+
+Entries translated this way keep the extracted text and the OCR model in History, and reopening one turns the switch back on with that model.
 
 ## Model settings (⚙)
 
@@ -110,9 +128,9 @@ The page talks directly to the selected server:
 - **LM Studio**: its native REST API: `GET /api/v1/models` (vision, reasoning options, loaded instances), `POST /api/v1/models/load` / `unload` (model settings), `POST /api/v1/chat` streams the reply (images as data URLs, `reasoning: "off"`).
 - **Other OpenAI-compatible servers** (and older LM Studio): `GET /v1/models`, `POST /v1/chat/completions` (images as `image_url` data URLs, `enable_thinking: false`).
 
-The prompt is built from the selected languages and switches (open **Prompt sent** under the result to see it).
+The prompt is built from the selected languages and switches (open **Prompt sent** under the result to see it). With Extract Text First, the OCR model gets its own prompt (transcribe only, `NO_TEXT` when there's nothing to read) and its server's Model settings.
 
-History lives in the browser's IndexedDB and preferences (server, model per server, languages, Translation only, Advanced explanation) in localStorage, both tied to `http://localhost:8765`. Clearing site data for that address erases the history.
+History lives in the browser's IndexedDB and preferences (server, model per server, OCR server and model, languages, Translation only, Advanced explanation, Extract Text First, the models used last) in localStorage, both tied to `http://localhost:8765`. Clearing site data for that address erases the history.
 
 ## Project structure
 
@@ -126,6 +144,8 @@ vendor/pdfjs/         pdf.js 6.5.438 (Mozilla, Apache-2.0): library, worker, CJK
 js/
   app.js              entry point: translate, open entry, shortcuts
   editor.js           server/model/language pickers, images, switches, warnings
+  models.js           model sorting and labels (size, capability icons)
+  ocr.js              Extract Text First: OCR server/model row, OCR prompt and request, one-at-a-time loading
   model-settings.js   ⚙ Model settings panel (per server, defaults for 8 GB VRAM + 64 GB RAM)
   output.js           result rendering, thinking panel, copy
   history-panel.js    history list, selection, delete, export button
