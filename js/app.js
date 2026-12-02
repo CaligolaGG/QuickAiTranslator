@@ -20,6 +20,7 @@ import { getModelSettings } from "./model-settings.js";
 import { readOcrRequest, buildOcrPrompt, ocrImage, modelSwitcher } from "./ocr.js";
 import { prefs } from "./storage.js";
 import { streamChatGuarded } from "./loop-guard.js";
+import { romanizationJobs, buildRomanizationPrompt, pickRomanization, replaceField } from "./romanize.js";
 
 // Unloads every loaded model (all servers) when this request uses a model the previous one didn't use (also
 // across sessions), so switching models can't pile up several big models in memory and run out of it.
@@ -62,7 +63,8 @@ async function translate() {
     extraPrompt: req.extraPrompt, ocrImages: ocr ? req.images.length : 0,
   });
   const ocrInfo = ocr && {
-    server: ocr.backend.name, model: ocr.model.name, prompt: buildOcrPrompt({ srcName: req.src, manga: req.manga }), text: "",
+    server: ocr.backend.name, model: ocr.model.name, prompt: buildOcrPrompt({ srcName: req.src, manga: req.manga, extraPrompt: ocr.extraPrompt }),
+    extraPrompt: ocr.extraPrompt, text: "",
   };
   let prompt = ocr ? "" : promptFor(req.text);
 
@@ -122,6 +124,21 @@ async function translate() {
       });
       finishReason = result.finishReason || "";
       if (finishReason === "repetition") state.rawOutput = result.text; // keep the first copy only
+
+      // A Romanization field that still holds the original script is redone by a romanization-only request.
+      const sourceText = ocr ? [req.text, state.rawOcr].filter(Boolean).join("\n\n") : req.images.length ? "" : req.text;
+      const jobs = romanizationJobs(cleanOutput(state.rawOutput), { srcName: req.src, tgtName: req.tgt, translationOnly: req.translationOnly, sourceText });
+      for (const job of jobs) {
+        state.rawOutput = replaceField(cleanOutput(state.rawOutput), job.label, "_Fixing the romanization…_");
+        renderOutput(true);
+        let value = job.field;
+        try {
+          const fix = await streamChatGuarded(main.backend, { model, prompt: buildRomanizationPrompt(job), images: [], settings: main.settings }, { signal });
+          value = pickRomanization(fix.text, job.field);
+        } finally {
+          state.rawOutput = replaceField(state.rawOutput, job.label, value);
+        }
+      }
     }
   } catch (e) {
     if (e.name === "AbortError") stopped = true;
@@ -215,7 +232,7 @@ async function translatePdf() {
     id: newEntryId(), ts: Date.now(), kind: "pdf", ...req, text: "", images: [],
     pdfName: pdf.name, pageCount: pdf.pageCount, range: [from, to], pages,
     prompt: book.samplePrompt || "", output: "", stopped, durationSeconds: state.durationSeconds,
-    ...(ocr && { ocr: { server: ocr.backend.name, model: ocr.model.name, prompt: book.ocrPrompt || "" } }),
+    ...(ocr && { ocr: { server: ocr.backend.name, model: ocr.model.name, prompt: book.ocrPrompt || "", extraPrompt: ocr.extraPrompt } }),
   };
   const summary = `${plural(pages.length, "page")} translated${stopped ? " (stopped)" : ""}.`;
   renderBook(entry, { status: compact ? `${summary} Use “Save as PDF” in the print dialog.` : summary, compact });

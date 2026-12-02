@@ -8,7 +8,7 @@ import { prefs } from "./storage.js";
 import { escapeHtml } from "./utils.js";
 import { lang } from "./config.js";
 import { sortModels, modelOptions } from "./models.js";
-import { MANGA_RULES } from "./prompt.js";
+import { MANGA_RULES, appendExtraPrompt } from "./prompt.js";
 import { NO_TEXT, isNoText } from "./pdf/prompts.js";
 import { getModelSettings } from "./model-settings.js";
 import { streamChatGuarded } from "./loop-guard.js";
@@ -28,6 +28,9 @@ export function initOcr(handlers) {
   els.ocrLoad.onchange = () => prefs.set("ocrLoad", els.ocrLoad.value);
   els.ocrServer.onchange = () => selectOcrServer(els.ocrServer.value);
   els.ocrModel.onchange = () => { prefs.set(ocrPrefKey(), els.ocrModel.value); onChange(); };
+  // OCR extra prompt: appended to the OCR prompt only; remembered across sessions.
+  setOcrExtraPrompt(prefs.get("ocrExtraPrompt", ""));
+  els.ocrExtra.addEventListener("input", () => { prefs.set("ocrExtraPrompt", els.ocrExtra.value); syncOcrExtraBadge(); });
   syncOcrRow();
 }
 
@@ -41,7 +44,16 @@ export function setExtractFirst(on) {
 
 function syncOcrRow() {
   els.ocrRow.classList.toggle("hidden", !ocrEnabled());
+  els.ocrExtraBox.classList.toggle("hidden", !ocrEnabled());
 }
+
+// Shown (not saved as the remembered one) when a history entry is opened.
+export function setOcrExtraPrompt(text) {
+  els.ocrExtra.value = text;
+  if (text.trim()) els.ocrExtraBox.open = true; // don't hide instructions that are being applied
+  syncOcrExtraBadge();
+}
+const syncOcrExtraBadge = () => els.ocrExtraBadge.classList.toggle("hidden", !els.ocrExtra.value.trim());
 
 // ---------- OCR server & model ----------
 export function initOcrServers(backends) {
@@ -105,7 +117,9 @@ export function readOcrRequest() {
   // Reading text has one right answer: temperature 0 unless the user set one for that server.
   const settings = getModelSettings(state.ocrBackend);
   if (settings.temperature === null || settings.temperature === undefined) settings.temperature = 0;
-  return { backend: state.ocrBackend, model, settings, oneAtATime: els.ocrLoad.value === "one" };
+  return {
+    backend: state.ocrBackend, model, settings, oneAtATime: els.ocrLoad.value === "one", extraPrompt: els.ocrExtra.value.trim(),
+  };
 }
 
 // ---------- prompts & requests ----------
@@ -113,7 +127,8 @@ const readingHint = (src) => (src.name === "Japanese"
   ? " Japanese vertical text is read top to bottom, starting from the rightmost column."
   : "");
 
-export function buildOcrPrompt({ srcName, manga = false }) {
+// extraPrompt: the user's "OCR extra prompt", appended at the end.
+export function buildOcrPrompt({ srcName, manga = false, extraPrompt = "" }) {
   const src = lang(srcName);
   const lines = [
     `Transcribe all the text in this image exactly as written. The text is in ${src.name}.`,
@@ -122,7 +137,7 @@ export function buildOcrPrompt({ srcName, manga = false }) {
     `If the image contains no text, reply exactly: ${NO_TEXT}`,
   ];
   if (manga) lines.push("", "This image is a manga page, so it is read from right to left.", ...MANGA_RULES);
-  return lines.join("\n");
+  return appendExtraPrompt(lines.join("\n"), extraPrompt);
 }
 
 // Reads the text of one image with the OCR model. Resolves with the text ("" when there is none).

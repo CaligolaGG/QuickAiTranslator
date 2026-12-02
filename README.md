@@ -12,6 +12,7 @@ No installs and no build step: just HTML, CSS and plain JavaScript, served by a 
 - **Language pair** selector (default Japanese → English) with a ⇄ button to swap them.
 - **Text or images**: type/paste text, or drag & drop, paste (Ctrl+V) or pick one or more images.
 - **PDFs / books**: drop a PDF, pick all pages (default) or a range, and get the translation in the app or as a **translated PDF** (see below).
+- **Romanization check**: if a model pastes the original script into the Romanization field instead of romanizing it (common with 7–8B models on long texts), the app asks the same model for a romanization-only pass, line by line, and puts that in the field.
 - **Structured reply**: transcribed text, translation, and the **romanization** when a language doesn't use the Latin alphabet (of the original text, of the translation, or both), followed by **Extra explanations and notes**.
 - **Translation only** switch: reply with just the translation, no romanization or explanations (for images, the transcribed text is kept too, so you can see what the model read).
 - **Advanced explanation** switch: section-by-section breakdown of the text (grammar, nuance…) plus notes on the characters used (e.g. kanji meanings and readings).
@@ -45,6 +46,8 @@ Turn on **Extract Text First** and a second row appears under the model picker, 
 
 1. the **OCR model** reads the text in each image (one request per image, in reading order; with Manga-Translation on it gets the manga reading rules);
 2. that text (plus anything you typed) is sent to the **translation model** as plain text, with the usual format and switches.
+
+Under the row, an **OCR Extra prompt** box adds your own instructions to the OCR prompt only (e.g. "Ignore the furigana" or "The text is vertical"); it is remembered between sessions and kept with each entry. The normal Extra prompt goes to the translation model only.
 
 The result card shows the text that was read in an **OCR · Extracted text** panel, and **Prompt sent** shows both requests. The translation model doesn't need vision, so a strong text-only model can translate what a small OCR model reads. PDFs work too: scanned pages and the images inside pages are read by the OCR model, text pages are translated as usual.
 
@@ -150,6 +153,7 @@ js/
   editor.js           server/model/language pickers, images, switches, warnings
   models.js           model sorting and labels (size, capability icons)
   loop-guard.js       stops replies that repeat themselves
+  romanize.js         redoes a Romanization field that still holds the original script
   ocr.js              Extract Text First: OCR server/model row, OCR prompt and request, one-at-a-time loading
   model-settings.js   ⚙ Model settings panel (per server, defaults for 8 GB VRAM + 64 GB RAM)
   output.js           result rendering, thinking panel, copy

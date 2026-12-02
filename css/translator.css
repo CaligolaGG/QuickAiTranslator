@@ -92,6 +92,7 @@ details.extra { margin-top: 10px; font-size: 13px; color: var(--text); }
 .extra-badge {
   margin-left: 4px; padding: 0 6px; border-radius: 6px; font-size: 11px; background: var(--accent-soft); color: var(--accent);
 }
+details.ocr-extra { margin: -4px 0 14px; }
 .extra textarea {
   margin-top: 6px; min-height: 56px; border: 1px solid var(--border); background: var(--panel); padding: 8px 10px; font-size: 13px;
 }

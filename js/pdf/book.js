@@ -43,7 +43,7 @@ export async function translateBook({
   };
 
   // ---------- Extract Text First ----------
-  const ocrPrompt = buildOcrPrompt({ srcName });
+  const ocrPrompt = buildOcrPrompt({ srcName, extraPrompt: ocr?.extraPrompt });
   const ocrCache = new Map(); // key → text read ("" = none)
   let ocrPassDone = false;    // one at a time: the OCR model isn't loaded any more
   const extract = async (key, b64) => {

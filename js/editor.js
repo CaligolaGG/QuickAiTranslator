@@ -9,7 +9,7 @@ import { initPdfPanel, loadPdfFile, setPdf, pdfProblem } from "./pdf/panel.js";
 import { initModelSettings, renderModelSettings } from "./model-settings.js";
 import { sortModels, modelOptions } from "./models.js";
 import {
-  initOcr, initOcrServers, loadOcrModels, selectOcrServer, ocrEnabled, ocrProblem, setExtractFirst,
+  initOcr, initOcrServers, loadOcrModels, selectOcrServer, ocrEnabled, ocrProblem, setExtractFirst, setOcrExtraPrompt,
 } from "./ocr.js";
 
 export function initEditor() {
@@ -329,6 +329,7 @@ export function fillFromEntry(e, manga) {
   els.manga.checked = manga;
   // Entries made with Extract Text First turn it back on with their OCR model.
   setExtractFirst(!!e.ocr);
+  if (e.ocr?.extraPrompt !== undefined) setOcrExtraPrompt(e.ocr.extraPrompt); // shown, not saved as the remembered one
   if (e.ocr && state.backends.some((b) => b.name === e.ocr.server)) {
     if (e.ocr.server !== state.ocrBackend?.name || !state.ocrModels.length) selectOcrServer(e.ocr.server, e.ocr.model);
     else if (state.ocrModels.some((m) => m.name === e.ocr.model)) els.ocrModel.value = e.ocr.model;

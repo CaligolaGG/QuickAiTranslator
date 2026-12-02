@@ -57,7 +57,7 @@ function buildBasePrompt({ srcName, tgtName, text, imageCount: n, advanced, mang
     `The original text is in ${src.name}; translate it into ${tgt.name}. The **Translation** field must contain only the ${tgt.name} translation.`,
   ];
   // Models sometimes romanized the first line and then pasted the original script for the rest.
-  if (romOrig) lines.push(`Romanize the ${src.name} original text using ${src.rom}: every line of it, in Latin letters only. `
+  if (romOrig) lines.push(`Romanize the ${src.name} original text using ${src.rom}: every line of it, one romanization line per line of text, in Latin letters only. `
     + `Never copy ${src.name} script into a **Romanization** field.`);
   if (romTrans) lines.push(`Romanize the ${tgt.name} translation using ${tgt.rom}: every line of it, in Latin letters only.`);
 
@@ -126,8 +126,9 @@ export function cleanOutput(s) {
     .replace(/<think>[\s\S]*?(<\/think>|$)/g, "")
     .replace(/^[ \t#>*_]*extra explanations(?:[ \t]+and[ \t]+notes)?(?=[ \t*_]*(?::|$))[ \t*_]*:?[ \t*_]*(.*)$/gim,
       (_, rest) => `\n**${NOTES_LABEL}:**` + (rest.trim() ? `\n${rest.trim()}` : ""))
-    // "**Translation**: [text]": the placeholder's brackets kept around the real content.
-    .replace(/^([ \t]*\*\*[^*\n]+\*\*[ \t]*:?[ \t]*)\[([^[\]\n]+)\][ \t]*$/gm, "$1$2")
+    // "**Translation**: [text]": the placeholder's brackets kept around the real content, on one or more lines
+    // (up to the next bold field). Values containing other brackets (e.g. "[top panel]" tags) are left alone.
+    .replace(/^([ \t]*\*\*[^*\n]+\*\*[ \t]*:?[ \t]*)\[([^[\]]+)\][ \t]*(?=\n[ \t]*\*\*|\n*$)/gm, "$1$2")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }

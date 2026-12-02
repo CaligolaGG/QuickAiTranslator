@@ -10,7 +10,8 @@ export const els = {
   text: $("text"), drop: $("drop"), thumbs: $("thumbs"), pick: $("pick"), file: $("file"), warn: $("warn"),
   go: $("go"), stop: $("stop"), clear: $("clear"), manga: $("manga"), tonly: $("tonly"), adv: $("adv"),
   viewer: $("viewer"), extractFirst: $("extractFirst"),
-  ocrRow: $("ocrRow"), ocrServer: $("ocrServer"), ocrModel: $("ocrModel"), ocrLoad: $("ocrLoad"), extraBox: $("extraBox"), extra: $("extra"), extraBadge: $("extraBadge"),
+  ocrRow: $("ocrRow"), ocrServer: $("ocrServer"), ocrModel: $("ocrModel"), ocrLoad: $("ocrLoad"),
+  ocrExtraBox: $("ocrExtraBox"), ocrExtra: $("ocrExtra"), ocrExtraBadge: $("ocrExtraBadge"), extraBox: $("extraBox"), extra: $("extra"), extraBadge: $("extraBadge"),
   // PDF panel
   pdfPanel: $("pdfPanel"), pdfName: $("pdfName"), pdfInfo: $("pdfInfo"), pdfRemove: $("pdfRemove"),
   pdfFrom: $("pdfFrom"), pdfTo: $("pdfTo"), savePdf: $("savePdf"), pdfStyle: $("pdfStyle"), bookStyle: $("bookStyle"),
