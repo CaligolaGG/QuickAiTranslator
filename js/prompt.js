@@ -56,8 +56,10 @@ function buildBasePrompt({ srcName, tgtName, text, imageCount: n, advanced, mang
     `give me ${asked.length > 1 ? `${asked.slice(0, -1).join(", ")} and ` : ""}${asked[asked.length - 1]}`,
     `The original text is in ${src.name}; translate it into ${tgt.name}. The **Translation** field must contain only the ${tgt.name} translation.`,
   ];
-  if (romOrig) lines.push(`Romanize the ${src.name} original text using ${src.rom}.`);
-  if (romTrans) lines.push(`Romanize the ${tgt.name} translation using ${tgt.rom}.`);
+  // Models sometimes romanized the first line and then pasted the original script for the rest.
+  if (romOrig) lines.push(`Romanize the ${src.name} original text using ${src.rom}: every line of it, in Latin letters only. `
+    + `Never copy ${src.name} script into a **Romanization** field.`);
+  if (romTrans) lines.push(`Romanize the ${tgt.name} translation using ${tgt.rom}: every line of it, in Latin letters only.`);
 
   if (ocrImages) {
     // Asking the model to "fix" OCR errors made it rewrite names (e.g. アルス → シルス) and add notes inside the
@@ -75,7 +77,9 @@ function buildBasePrompt({ srcName, tgtName, text, imageCount: n, advanced, mang
       + "and order the lines by these rules. Use the same numbering in every field.");
   }
 
-  lines.push("", "reply in the following format:", "");
+  // Some models copied the bracketed placeholders literally (and then looped on them).
+  lines.push("", "reply in the following format, replacing every [description in square brackets] with the real content "
+    + "(never write the bracketed descriptions themselves):", "");
   fields.forEach(([key, placeholder]) => lines.push(`**${key}**: ${placeholder}`));
 
   if (translationOnly) {
@@ -122,6 +126,8 @@ export function cleanOutput(s) {
     .replace(/<think>[\s\S]*?(<\/think>|$)/g, "")
     .replace(/^[ \t#>*_]*extra explanations(?:[ \t]+and[ \t]+notes)?(?=[ \t*_]*(?::|$))[ \t*_]*:?[ \t*_]*(.*)$/gim,
       (_, rest) => `\n**${NOTES_LABEL}:**` + (rest.trim() ? `\n${rest.trim()}` : ""))
+    // "**Translation**: [text]": the placeholder's brackets kept around the real content.
+    .replace(/^([ \t]*\*\*[^*\n]+\*\*[ \t]*:?[ \t]*)\[([^[\]\n]+)\][ \t]*$/gm, "$1$2")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }

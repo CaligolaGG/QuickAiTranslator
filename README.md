@@ -24,6 +24,7 @@ No installs and no build step: just HTML, CSS and plain JavaScript, served by a 
 - **Model settings** (⚙ next to the model): context length, GPU layers, CPU threads, batch sizes, flash attention, KV cache placement, keep-loaded time, temperature and a **Disable thinking** switch, saved per server, with defaults for an 8 GB GPU + 64 GB RAM running big MoE models (see below).
 - **Switching models unloads the old ones**: when you press Translate with a different model than last time, every loaded model (all servers) is unloaded first, so models picked by accident can't pile up in memory and crash the system.
 - **Unload all models** (⏏ next to ⚙): frees VRAM and RAM by unloading every loaded model on every configured server (Ollama and LM Studio). The status line says how many; hover it for the names.
+- **Loop protection**: if a model gets stuck repeating the same block (or the same lines) over and over, the app stops it, removes the repeats and says so. Model settings also have a **Max reply length** (4096 tokens by default) and a **Repeat penalty**.
 - **Thinking models**: thinking is turned off wherever the server allows it (on by default). If a model still reasons, it streams live into a collapsible "Thinking…" panel (saved with the entry).
 
 ## Requirements
@@ -65,6 +66,7 @@ Click **⚙** next to the model picker. Settings are saved per server; *Reset to
 | GPU / CPU | GPU layers: auto · CPU threads: auto | flash attention: on · KV cache in GPU memory: on |
 | Batches | batch size: auto (512) | evaluation 2048 · physical 512 |
 | Other | keep loaded for 30m · temperature | max concurrent predictions 1 · experts per token: model default · temperature |
+| Replies | max reply length 4096 tokens (`num_predict`) · repeat penalty: model default | max reply length 4096 (`max_output_tokens`) · repeat penalty: model default |
 
 With **Load models with these settings** on (default), the app checks how LM Studio has the model loaded before translating and reloads it if the settings differ (a big model takes ~20 s; the result area says so).
 
@@ -74,6 +76,8 @@ With **Load models with these settings** on (default), the app checks how LM Stu
 - **Ollama**: flash attention and KV cache type are server-wide (`setx OLLAMA_FLASH_ATTENTION 1`, `setx OLLAMA_KV_CACHE_TYPE q8_0`, then restart Ollama), and Ollama has no way to keep only the MoE experts in RAM (it splits whole layers). For 30B+ MoE models on 8 GB, LM Studio is the better choice.
 
 **Thinking**: on LM Studio, the OpenAI-style `enable_thinking: false` works for Gemma 4 but is ignored by Qwen3.5 (it reasoned for 70 s+ and never answered), while LM Studio's native chat with `reasoning: "off"` made Qwen3.5 answer in about a second. The app therefore uses the native API on LM Studio and sends `enable_thinking: false` only to other OpenAI-compatible servers. On Ollama, hybrid models obey `think: false`; "thinking-only" models (e.g. Qwen3-VL *Thinking*) can't be stopped.
+
+**Models that repeat themselves**: some models (even big ones) occasionally fall into a loop, writing the same block until the context is full, often after copying the prompt's `[placeholders]`. The app watches every reply (translations, OCR, PDF pages): when the end of the reply is the same block repeated 3+ times, or a line of 20+ characters appears 5 times among the last 40 lines, it cancels the request, keeps the first copy and shows a warning (PDF pages get a note). The prompt also tells the model to replace the bracketed descriptions instead of copying them. If a model loops often, try a repeat penalty of 1.1–1.15 or a lower temperature (0.2–0.4) in ⚙.
 
 ## Translating PDFs
 
@@ -145,6 +149,7 @@ js/
   app.js              entry point: translate, open entry, shortcuts
   editor.js           server/model/language pickers, images, switches, warnings
   models.js           model sorting and labels (size, capability icons)
+  loop-guard.js       stops replies that repeat themselves
   ocr.js              Extract Text First: OCR server/model row, OCR prompt and request, one-at-a-time loading
   model-settings.js   ⚙ Model settings panel (per server, defaults for 8 GB VRAM + 64 GB RAM)
   output.js           result rendering, thinking panel, copy

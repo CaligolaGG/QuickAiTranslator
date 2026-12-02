@@ -5,6 +5,7 @@ import { readPage } from "./reader.js";
 import { buildPagePrompt, buildScannedPagePrompt, buildImageNotesPrompt, buildImageTextPrompt, isNoText } from "./prompts.js";
 import { cleanOutput, appendExtraPrompt } from "../prompt.js";
 import { buildOcrPrompt, ocrImage } from "../ocr.js";
+import { streamChatGuarded } from "../loop-guard.js";
 
 const BOOK_CONTEXT = 8192;       // tokens: page + previous page + reply (+ an image) fit comfortably
 const ILLUSTRATION_CHARS = 120;  // a "scanned" page with less text than this is kept as a picture
@@ -31,17 +32,14 @@ export async function translateBook({
   const total = to - from + 1;
   let prev = null;
   let failures = 0;
+  let looped = false; // the model got stuck repeating itself on this page (the repeats were removed)
 
   const ask = async (basePrompt, images = []) => {
     const prompt = appendExtraPrompt(basePrompt, extraPrompt);
     if (!book.samplePrompt) book.samplePrompt = prompt;
-    let reply = "";
-    await backend.streamChat({ model, prompt, images, numCtx: BOOK_CONTEXT, settings }, {
-      signal,
-      onText: (chunk) => { reply += chunk; },
-      onThinking: () => {},
-    });
-    return cleanOutput(reply);
+    const { text, finishReason } = await streamChatGuarded(backend, { model, prompt, images, numCtx: BOOK_CONTEXT, settings }, { signal });
+    if (finishReason === "repetition") looped = true;
+    return cleanOutput(text);
   };
 
   // ---------- Extract Text First ----------
@@ -88,6 +86,7 @@ export async function translateBook({
     const done = n - from;
     const progress = (step) => onProgress({ n, done, total, step });
     const page = { n, translation: "", images: [], note: "" };
+    looped = false;
 
     try {
       progress("Reading page");
@@ -154,6 +153,7 @@ export async function translateBook({
       }
     }
 
+    if (looped && !page.note) page.note = "The model started repeating itself on this page: it was stopped and the repeats were removed.";
     if (page.translation || page.images.length || page.note) {
       book.pages.push(page);
       onPage(page);

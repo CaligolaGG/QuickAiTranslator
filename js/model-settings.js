@@ -23,6 +23,13 @@ const TEMPERATURE_FIELD = {
   hint: "Lower = more literal. 0.2–0.4 suits translation.",
 };
 
+// Against replies that loop (the same block over and over). The app also stops a looping reply by itself.
+const MAX_TOKENS_HINT = "Longest reply, in tokens. Stops a model that loops or rambles; 4096 fits long explanations and PDF pages.";
+const REPEAT_FIELD = {
+  key: "repeat_penalty", label: "Repeat penalty", type: "float", def: null, placeholder: "model default", min: 0.8, max: 2, step: 0.05,
+  hint: "Above 1 discourages repeating text. If a model gets stuck in loops try 1.1–1.15; higher values garble translations.",
+};
+
 const FIELDS = {
   ollama: [
     { ...THINKING_FIELD, hint: "Sends think: false. Hybrid models (e.g. qwen3) obey; “thinking-only” models can't be stopped." },
@@ -37,6 +44,8 @@ const FIELDS = {
     { key: "keep_alive", label: "Keep loaded for", type: "text", def: "30m", placeholder: "5m",
       hint: "After the last request (5m, 1h, -1 = always). Big models are slow to reload." },
     TEMPERATURE_FIELD,
+    { key: "num_predict", label: "Max reply length", type: "int", def: 4096, placeholder: "unlimited", min: 256, step: 256, hint: MAX_TOKENS_HINT },
+    REPEAT_FIELD,
   ],
   openai: [
     { ...THINKING_FIELD, hint: "LM Studio: chat with reasoning “off” (works even where enable_thinking is ignored, e.g. Qwen3.5). Other servers: enable_thinking: false." },
@@ -56,6 +65,8 @@ const FIELDS = {
     { key: "num_experts", label: "Experts per token (MoE)", type: "int", def: null, placeholder: "model default", min: 1, load: true, lmOnly: true,
       hint: "Fewer = faster but worse translations. Leave empty." },
     TEMPERATURE_FIELD,
+    { key: "max_tokens", label: "Max reply length", type: "int", def: 4096, placeholder: "unlimited", min: 256, step: 256, hint: MAX_TOKENS_HINT },
+    REPEAT_FIELD,
   ],
 };
 
@@ -80,7 +91,7 @@ setx OLLAMA_KV_CACHE_TYPE q8_0</pre>
     <p>then tick <b>Remember settings</b>. The two MoE lines are LM Studio's version of
     <code>-ot ".ffn_.*_exps.=CPU"</code>: the experts go to RAM, while attention, the KV cache and the
     <b>vision encoder</b> stay in VRAM. The app's own settings above are applied on top when it loads the model.</p>`,
-  openai: `<p>This server uses the OpenAI-compatible API: only temperature and the thinking switch apply.
+  openai: `<p>This server uses the OpenAI-compatible API: only temperature, reply length, repeat penalty and the thinking switch apply.
     Load settings are configured in the server itself.</p>`,
 };
 

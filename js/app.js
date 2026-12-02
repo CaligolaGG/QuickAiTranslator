@@ -19,6 +19,7 @@ import { printBook } from "./pdf/print.js";
 import { getModelSettings } from "./model-settings.js";
 import { readOcrRequest, buildOcrPrompt, ocrImage, modelSwitcher } from "./ocr.js";
 import { prefs } from "./storage.js";
+import { streamChatGuarded } from "./loop-guard.js";
 
 // Unloads every loaded model (all servers) when this request uses a model the previous one didn't use (also
 // across sessions), so switching models can't pile up several big models in memory and run out of it.
@@ -110,7 +111,7 @@ async function translate() {
     if (!noText) {
       await use("main");
       renderOutput(true);
-      ({ finishReason } = await main.backend.streamChat({ model, prompt, images: ocr ? [] : req.images, settings: main.settings }, {
+      const result = await streamChatGuarded(main.backend, { model, prompt, images: ocr ? [] : req.images, settings: main.settings }, {
         signal,
         onThinking: (chunk) => {
           if (!state.thinkingStart) state.thinkingStart = Date.now();
@@ -118,7 +119,9 @@ async function translate() {
           scheduleRender();
         },
         onText: (chunk) => { endThinking(); state.rawOutput += chunk; scheduleRender(); },
-      }) || {});
+      });
+      finishReason = result.finishReason || "";
+      if (finishReason === "repetition") state.rawOutput = result.text; // keep the first copy only
     }
   } catch (e) {
     if (e.name === "AbortError") stopped = true;
@@ -132,7 +135,12 @@ async function translate() {
   }
 
   const answered = !!cleanOutput(state.rawOutput);
-  if (noText && !stopped && !failed) {
+  if (finishReason === "repetition") {
+    showWarn("The model started repeating itself, so it was stopped and the repeats were removed. Try again, or in ⚙ "
+      + "raise the repeat penalty a little (e.g. 1.15) or lower the temperature.");
+  } else if (answered && finishReason === "length" && !stopped) {
+    showWarn("The reply was cut off at the maximum reply length (⚙ Model settings).");
+  } else if (noText && !stopped && !failed) {
     showWarn(`The OCR model (${escapeHtml(ocr.model.name)}) found no text in the image${req.images.length > 1 ? "s" : ""}.`);
   } else if (!answered && !stopped && !failed) {
     showWarn(finishReason === "length"

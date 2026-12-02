@@ -11,7 +11,7 @@ function requestOptions(model, settings, numCtx) {
   // context (often 4096 tokens), ending with no answer, so they always get at least 8k.
   const ctx = Math.max(settings.num_ctx || 0, numCtx || 0, model.thinking ? THINKING_CONTEXT : 0);
   if (ctx) options.num_ctx = ctx;
-  for (const key of ["num_gpu", "num_thread", "num_batch", "temperature"]) {
+  for (const key of ["num_gpu", "num_thread", "num_batch", "temperature", "num_predict", "repeat_penalty"]) {
     if (settings[key] !== null && settings[key] !== undefined && settings[key] !== "") options[key] = settings[key];
   }
   return options;

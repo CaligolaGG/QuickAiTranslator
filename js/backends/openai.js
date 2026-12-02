@@ -10,6 +10,8 @@ import { readLines, errorText } from "./stream.js";
 import { jpegUrl } from "../images.js";
 import { loadConfigFrom } from "../model-settings.js";
 
+const isSet = (v) => v !== null && v !== undefined && v !== "";
+
 export function openAiBackend(name, url) {
   const backend = {
     name,
@@ -141,7 +143,9 @@ export function openAiBackend(name, url) {
       store: false, // don't keep the conversation in LM Studio
     };
     if (settings.disableThinking !== false && model.reasoningOff) body.reasoning = "off";
-    if (settings.temperature !== null && settings.temperature !== undefined) body.temperature = settings.temperature;
+    if (isSet(settings.temperature)) body.temperature = settings.temperature;
+    if (isSet(settings.max_tokens)) body.max_output_tokens = settings.max_tokens;
+    if (isSet(settings.repeat_penalty)) body.repeat_penalty = settings.repeat_penalty;
 
     const res = await fetch(`${url}/api/v1/chat`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal,
@@ -170,7 +174,9 @@ export function openAiBackend(name, url) {
       body.enable_thinking = false;
       body.chat_template_kwargs = { enable_thinking: false };
     }
-    if (settings.temperature !== null && settings.temperature !== undefined) body.temperature = settings.temperature;
+    if (isSet(settings.temperature)) body.temperature = settings.temperature;
+    if (isSet(settings.max_tokens)) body.max_tokens = settings.max_tokens;
+    if (isSet(settings.repeat_penalty)) body.repeat_penalty = settings.repeat_penalty; // llama.cpp / LM Studio name
 
     const res = await fetch(`${url}/v1/chat/completions`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal,

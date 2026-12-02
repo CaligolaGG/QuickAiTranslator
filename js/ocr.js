@@ -11,6 +11,7 @@ import { sortModels, modelOptions } from "./models.js";
 import { MANGA_RULES } from "./prompt.js";
 import { NO_TEXT, isNoText } from "./pdf/prompts.js";
 import { getModelSettings } from "./model-settings.js";
+import { streamChatGuarded } from "./loop-guard.js";
 
 let onChange = () => {};
 
@@ -101,7 +102,10 @@ export function ocrProblem() {
 export function readOcrRequest() {
   const model = currentOcrModel();
   if (!ocrEnabled() || !model) return null;
-  return { backend: state.ocrBackend, model, settings: getModelSettings(state.ocrBackend), oneAtATime: els.ocrLoad.value === "one" };
+  // Reading text has one right answer: temperature 0 unless the user set one for that server.
+  const settings = getModelSettings(state.ocrBackend);
+  if (settings.temperature === null || settings.temperature === undefined) settings.temperature = 0;
+  return { backend: state.ocrBackend, model, settings, oneAtATime: els.ocrLoad.value === "one" };
 }
 
 // ---------- prompts & requests ----------
@@ -123,13 +127,9 @@ export function buildOcrPrompt({ srcName, manga = false }) {
 
 // Reads the text of one image with the OCR model. Resolves with the text ("" when there is none).
 export async function ocrImage(ocr, { b64, prompt, numCtx, signal, onText = () => {} }) {
-  let reply = "";
-  await ocr.backend.streamChat({ model: ocr.model, prompt, images: [b64], numCtx, settings: ocr.settings }, {
-    signal,
-    onText: (chunk) => { reply += chunk; onText(chunk); },
-    onThinking: () => {},
-  });
-  reply = reply.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").trim();
+  // A looping OCR reply is cut back to its first copy (see loop-guard.js).
+  const result = await streamChatGuarded(ocr.backend, { model: ocr.model, prompt, images: [b64], numCtx, settings: ocr.settings }, { signal, onText });
+  const reply = result.text.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").trim();
   return isNoText(reply) ? "" : reply;
 }
 
